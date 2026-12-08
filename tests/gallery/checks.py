@@ -126,6 +126,10 @@ class Env:
             window._apply_search()
         else:
             window.refresh()
+        if scenario.status:
+            window._status_chip_clicked(scenario.status)        # as a click on the chip does
+        if scenario.installers_only:
+            window.installers_only.click()
         if scenario.expand:
             role = self.win._ROLE
             ids = []
@@ -667,6 +671,20 @@ def content(env: Env, window, scenario: scenarios.Scenario) -> list[Finding]:
             fail("search box", "the placeholder doesn't say it searches files")
     # Mods without installer options: a quiet row each, counted in the summary, never in the logged-before-patch-checking hint.
     tops = [item for item in window._items() if item.parent() is None]
+    if "filtered" in expect:
+        # A colored total clicked (or "Installers only" on): the list is left with the expected mods, the chip is the
+        # one selected (only that one), and the count says "Showing N of M".
+        if len(tops) != expect["filtered"]:
+            fail("list", f"{len(tops)} rows are left after the filter, expected {expect['filtered']}")
+        selected = [kind for kind, chip in window.filter_chips.items() if chip.isChecked()]
+        if selected != ([scenario.status] if scenario.status else []):
+            fail("header chips", f"selected chips are {selected}, expected {[scenario.status] if scenario.status else []}")
+        if scenario.status and not window.filter_chips[scenario.status].isVisibleTo(window):
+            fail("header chips", f"the selected chip '{scenario.status}' is not visible")
+        if window.installers_only.isChecked() != scenario.installers_only:
+            fail("toolbar", "Installers only is not in the state the scenario asked for")
+        if not window.summary_label.text().startswith(f"Showing {expect['filtered']} of"):
+            fail("summary chip", f"shows '{window.summary_label.text()}', expected 'Showing {expect['filtered']} of ...'")
     if "plain" in expect:
         quiet = [item for item in tops if "no installer options" in item.text(1)]
         if len(quiet) != expect["plain"]:

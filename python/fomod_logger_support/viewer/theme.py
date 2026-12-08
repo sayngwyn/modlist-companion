@@ -223,6 +223,19 @@ def _accent_fill(accent: QColor) -> tuple[QColor, QColor]:
     return white, black
 
 
+def solid_fill(colour: QColor) -> tuple[QColor, QColor]:
+    """(fill, text on the fill) for a selected chip: ``colour`` itself with black or white text, whichever reads better,
+    and if neither reaches ``MIN_CONTRAST`` the fill moved away from the text, as little as needed. The hue is kept."""
+
+    white, black = QColor(255, 255, 255), QColor(0, 0, 0)
+    text, away = (black, white) if contrast_ratio(black, colour) >= contrast_ratio(white, colour) else (white, black)
+    for step in range(0, 41):
+        fill = mix(colour, away, step / 40)
+        if contrast_ratio(text, fill) >= MIN_CONTRAST:
+            return fill, text
+    return away, text
+
+
 def tokens(palette: QPalette, mode: str = "auto") -> Tokens:
     brand = mode == "sayngwyn"
     hit_alpha = BRAND_HIT_ALPHA if brand else HIT_ALPHA
@@ -479,10 +492,12 @@ def _own_rules(t: Tokens) -> str:
 #fomodCompanion QLabel#chipMark {{ background: {rgba(t.mark, _CHIP_ALPHA)}; color: {t.mark.name()}; }}
 #fomodCompanion QLabel#chipMasters {{ background: {rgba(t.masters, _CHIP_ALPHA)}; color: {t.masters.name()}; border-radius: 10px; padding: 2px 10px; font-weight: 600; }}
 #fomodCompanion QLabel#chipOff {{ background: {rgba(t.off, _CHIP_ALPHA)}; color: {t.off.name()}; border-radius: 10px; padding: 2px 10px; font-weight: 600; }}
+{_filter_chip_rules(t)}
 #fomodCompanion QToolButton#segment {{
     padding: 5px 14px; border: 1px solid {t.border.name()}; background: {t.surface.name()};
     border-radius: 0px; margin: 0px;
 }}
+#fomodCompanion QToolButton#segment[edge="only"] {{ border-radius: 8px; }}
 #fomodCompanion QToolButton#segment[edge="first"] {{ border-top-left-radius: 8px; border-bottom-left-radius: 8px; }}
 #fomodCompanion QToolButton#segment[edge="last"] {{ border-top-right-radius: 8px; border-bottom-right-radius: 8px; }}
 #fomodCompanion QToolButton#segment:hover {{ background: {t.raised.name()}; }}
@@ -534,6 +549,29 @@ def _own_rules(t: Tokens) -> str:
 #fomodCompanion QLabel#wrapText[tone="missed"] {{ color: {t.missed.name()}; }}
 #fomodCompanion QLabel#error {{ color: {t.missed.name()}; }}
 """
+
+
+def _filter_chip_rules(t: Tokens) -> str:
+    """The four colored totals that filter the list: each looks like its plain chip (a tint of its color, in its
+    color) and, when selected, a solid fill of that color with black or white text at ``MIN_CONTRAST``, so the selected
+    one is obvious in every theme. The border is always there (same size selected or not), faint until hovered."""
+
+    kinds = (("missed", t.missed, t.alarm_alpha), ("masters", t.masters, _CHIP_ALPHA), ("off", t.off, _CHIP_ALPHA),
+             ("revisit", t.mark, _CHIP_ALPHA))
+    rules = ["""
+#fomodCompanion QToolButton#chipFilter {
+    border-radius: 10px; padding: 1px 9px; font-weight: 600; margin: 0px;
+}"""]
+    for kind, colour, alpha in kinds:
+        fill, on_fill = solid_fill(colour)
+        base = f'#fomodCompanion QToolButton#chipFilter[kind="{kind}"]'
+        rules.append(f"""
+{base} {{ background: {rgba(colour, alpha)}; color: {colour.name()}; border: 1px solid {rgba(colour, 110)}; }}
+{base}:hover {{ background: {rgba(colour, min(255, alpha + 36))}; border: 1px solid {colour.name()}; }}
+{base}:focus {{ border: 1px solid {t.text.name()}; }}
+{base}:checked, {base}:checked:hover {{ background: {fill.name()}; color: {on_fill.name()}; border: 1px solid {fill.name()}; }}
+{base}:checked:focus {{ border: 1px solid {on_fill.name()}; }}""")
+    return "".join(rules)
 
 
 def _brand_control_rules(t: Tokens) -> str:

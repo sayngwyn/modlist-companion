@@ -43,6 +43,8 @@ class Scenario:
     # New-patch alerts pending: {"mod": the mod just installed, "event_id", "option_id": the skipped patch option}.
     alerts: list[dict[str, str]] = field(default_factory=list)
     query: str = ""        # typed into the search box before drawing
+    status: str = ""       # a colored total clicked before drawing: missed, masters, off or revisit
+    installers_only: bool = False   # "Installers only" switched on before drawing
     expand: int = 4        # installs opened in the picture
     open_files: int = 0    # "Files (N)" rows opened in the picture
     # What the window must show (checked by checks.content); counts of cards by state.
@@ -590,6 +592,43 @@ def every_state() -> Scenario:
         "a greyed-out patch, an automatic patch, a four-master card, two bad files and a second MO2 instance.",
         expect={"states": {"missing": 6, "missing-masters": 2, "picked-disabled": 2, "patch-disabled": 1, "needs-disabled": 2},
                 "reviews": 3, "problems": 2, "four_masters": True, "changes": 3, "changes_seen": 0})
+    return scenario
+
+
+def _filtered(name: str, status: str, description: str, mods: int) -> Scenario:
+    """The every_state list with one colored total clicked: ``mods`` is how many mods the list is left with."""
+
+    scenario = every_state()
+    scenario.name, scenario.status = name, status
+    scenario.description = description
+    scenario.expect = dict(scenario.expect, filtered=mods)
+    return scenario
+
+
+def filter_missed() -> Scenario:
+    return _filtered("filter_missed", "missed", "The every_state list with 'possible missed patches' selected: "
+                     "only the mods with a missed patch, the chip filled.", 6)
+
+
+def filter_masters() -> Scenario:
+    return _filtered("filter_masters", "masters", "The every_state list with 'plugins that can't load' selected.", 2)
+
+
+def filter_off() -> Scenario:
+    return _filtered("filter_off", "off", "The every_state list with 'plugins switched off' selected.", 5)
+
+
+def filter_revisit() -> Scenario:
+    return _filtered("filter_revisit", "revisit", "The every_state list with 'to revisit' selected.", 3)
+
+
+def installers_only() -> Scenario:
+    scenario = plain_mods()
+    scenario.name, scenario.installers_only = "installers_only", True
+    scenario.description = "The plain-mods list with Installers only on: the ten plain mods are hidden."
+    scenario.expect = dict(scenario.expect, filtered=25)
+    scenario.expect.pop("plain")
+    scenario.expect.pop("mods")
     return scenario
 
 
@@ -1167,6 +1206,8 @@ SCENARIOS: dict[str, Callable[[], Scenario]] = {
     "long_names": long_names, "many_cards": many_cards, "file_search": file_search,
     "compare_choices": compare_choices, "plain_mods": plain_mods, "plain_search": plain_search, "plain_many": plain_many,
     "history": history, "history_huge": history_huge,
+    "filter_missed": filter_missed, "filter_masters": filter_masters, "filter_off": filter_off,
+    "filter_revisit": filter_revisit, "installers_only": installers_only,
 }
 
 

@@ -260,6 +260,35 @@ def _named(widget, name: str, **properties):
     return widget
 
 
+class _FilterChip(QToolButton):
+    """A colored total at the top of the window that narrows the list to the mods with that status when clicked.
+    A toggle that looks like the chip it replaces (the stylesheet draws it by ``kind``); it takes the keyboard
+    (Tab, then Space or Enter) and wears a pointing hand."""
+
+    def __init__(self, kind: str):
+        super().__init__()
+        self.kind = kind
+        self.setObjectName("chipFilter")
+        self.setProperty("kind", kind)
+        self.setCheckable(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.setToolTip(f"Show only mods with {model.STATUS_WORDS[kind]}. Click again to show all.")
+
+    def setText(self, text: str | None) -> None:  # noqa: N802 - Qt override
+        super().setText((text or "").replace("&", "&&"))   # a count is never a mnemonic
+        self.setAccessibleName(f"Filter the list: {text}" if text else "")
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt hook
+        # Space already clicks a button; Enter does too, as it does on a chip someone tabbed to.
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.isAutoRepeat():
+            self.click()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
 class _EmptyState(QWidget):
     """The first-run message in the sayngwyn theme, over the empty list: the mark, faded, above one line in Sayngwyn
     Serif with the red offset shadow, and the guidance below in the window's own font. Clicks go through to the list."""
@@ -421,7 +450,8 @@ class LoggerWindow(QWidget):
         saved_mode = self._settings.get("theme")
         self._theme_mode: str = saved_mode if saved_mode in theme.MODES else theme.DEFAULT_MODE
         self._set_theme(self._theme_mode)
-        self.state = model.ViewState()
+        # "Installers only" is remembered across restarts like the theme (a damaged value means off).
+        self.state = model.ViewState(installers_only=self._settings.get("installers_only") is True)
         self.snapshot = model.Snapshot()
         self._expanded: set[str] = set()
         self._show_all: set[str] = set()
@@ -471,10 +501,15 @@ class LoggerWindow(QWidget):
         header.addWidget(_named(QLabel("Modlist Companion"), "title"))
         header.addWidget(self._page_switch())
         self.summary_label = _named(_plain(""), "chip")
-        self.missed_chip = _named(_plain(""), "chipAlert")
-        self.masters_chip = _named(_plain(""), "chipMasters")
-        self.off_chip = _named(_plain(""), "chipOff")
-        self.revisit_chip = _named(_plain(""), "chipMark")
+        # The four colored totals are filters for the list on the left: one at a time, the active one clears.
+        self.missed_chip = _FilterChip("missed")
+        self.masters_chip = _FilterChip("masters")
+        self.off_chip = _FilterChip("off")
+        self.revisit_chip = _FilterChip("revisit")
+        self.filter_chips = {chip.kind: chip for chip in (self.missed_chip, self.masters_chip, self.off_chip,
+                                                          self.revisit_chip)}
+        for chip in self.filter_chips.values():
+            chip.clicked.connect(lambda _checked=False, kind=chip.kind: self._status_chip_clicked(kind))
         # The chips wrap onto more rows when the window is narrow.
         chips = QWidget()
         flow = FlowLayout(chips)
@@ -524,6 +559,14 @@ class LoggerWindow(QWidget):
             segment.addWidget(button)
         bar.addLayout(segment)
         self.choice_buttons.buttonClicked.connect(self._choices_changed)
+        # Hides the mods installed without installer options; remembered like the theme.
+        self.installers_only = _named(QToolButton(), "segment", edge="only")
+        self.installers_only.setText("Installers only")
+        self.installers_only.setCheckable(True)
+        self.installers_only.setChecked(self.state.installers_only)
+        self.installers_only.setToolTip("Hide mods installed without installer options (plain zips and folders)")
+        self.installers_only.toggled.connect(self._installers_only_changed)
+        bar.addWidget(self.installers_only)
         self.sort = _named(QComboBox(), "tool")
         for value, label in (("newest", "Newest first"), ("oldest", "Oldest first"), ("name", "By name")):
             self.sort.addItem(label, value)
@@ -956,9 +999,30 @@ class LoggerWindow(QWidget):
         if self._load():
             self._report_error()
         # A short list of results opens so the matches are visible at once.
-        if self.state.query.strip() and len(self.snapshot.events) <= _AUTO_OPEN_LIMIT:
-            self._expanded.update(event["event_id"] for event in self.snapshot.events)
+        shown = model.visible_events(self.snapshot, self.state)
+        if self.state.query.strip() and len(shown) <= _AUTO_OPEN_LIMIT:
+            self._expanded.update(event["event_id"] for event in shown)
         self._render()
+
+    def _status_chip_clicked(self, kind: str) -> None:
+        """A colored total was clicked: show only the mods with that status, or all of them again if it was the
+        active one. Only one at a time."""
+
+        self._set_status_filter("" if self.state.status == kind else kind)
+        self._render()
+        self.tree.verticalScrollBar().setValue(0)   # a different list: start at its top
+
+    def _set_status_filter(self, kind: str) -> None:
+        self.state.status = kind if kind in model.STATUS_FILTERS else ""
+        for chip_kind, chip in self.filter_chips.items():
+            chip.setChecked(chip_kind == self.state.status)
+
+    def _installers_only_changed(self, on: bool) -> None:
+        self.state.installers_only = on
+        self._settings["installers_only"] = on
+        self._write_settings()
+        self._render()
+        self.tree.verticalScrollBar().setValue(0)
 
     def _choices_changed(self, button: QToolButton) -> None:
         self.state.choices = button.property("choices")
@@ -988,7 +1052,11 @@ class LoggerWindow(QWidget):
         self.error_label.setVisible(bool(self.snapshot.error))
         self.error_label.setText(f"Couldn't read the Modlist Companion database ({self.snapshot.error})."
                                  if self.snapshot.error else "")
-        count, extra, alert = model.summary(self.snapshot, self.state)
+        # A chip that is gone (nothing has that status any more) can't be clicked to clear its filter: clear it.
+        if model.stale_status(self.snapshot, self.state):
+            self._set_status_filter("")
+        count, extra, alert = model.summary(self.snapshot, self.state,
+                                            len(model.visible_events(self.snapshot, self.state)))
         self.summary_label.setText(" · ".join([count, *(part for part in extra if "revisit" not in part)]))
         self.missed_chip.setText(alert)
         self.missed_chip.setVisible(bool(alert))
@@ -1022,6 +1090,7 @@ class LoggerWindow(QWidget):
             tuple(sorted((r["event_id"], r["option_id"], r["state"], (r.get("latest_event") or {}).get("event_id"),
                           r.get("latest_option_id")) for r in self.snapshot.reviews)),
             self.state.query, self.state.choices, len(self.snapshot.instances), tuple(sorted(self._show_all)),
+            self.state.status, self.state.installers_only,
             tuple(sorted(self.snapshot.file_hits)),
             tuple(sorted(self._missed_keys().items())),
             tuple(sorted(self._alerted())),
@@ -1083,8 +1152,10 @@ class LoggerWindow(QWidget):
         self.tree.clear()
         query = self.state.query
         missed = self._missed_keys()
+        attention = model.status_index(self.snapshot)
         here = self._this_instance() if self._profile_data and self.state.view == "current" else ""
-        for event in self.snapshot.events:
+        shown = model.visible_events(self.snapshot, self.state)
+        for event in shown:
             item = QTreeWidgetItem(self.tree)
             item.setData(0, _ROLE, (_EVENT, event["event_id"], ""))
             item.setText(0, event["mod"]["name"] or "Unnamed mod")
@@ -1103,7 +1174,7 @@ class LoggerWindow(QWidget):
             if switched_off:
                 status.append("● " + model.plural(switched_off, "plugin", "plugins") + " switched off")
                 colour = colour if misses or broken else "off"
-            if model.pending_review(self.snapshot.reviews, event["event_id"], ""):
+            if "revisit" in attention.get(event["event_id"], ()):     # any pending reminder, as the chip counts
                 status.append("Reminder set")
                 colour = "missed" if misses else "mark"
             plain = model.is_plain(event)
@@ -1171,9 +1242,11 @@ class LoggerWindow(QWidget):
             else:
                 QTreeWidgetItem(item, ["…"]).setData(0, _ROLE, (_PLACEHOLDER, "", ""))
         branded = False
-        if not self.snapshot.events:
+        if not shown:
             first_run = False
-            if query.strip():
+            if model.empty_filter_message(self.snapshot, self.state):
+                message = model.empty_filter_message(self.snapshot, self.state)
+            elif query.strip():
                 message = f"Nothing matches “{query.strip()}”. Try a shorter word, or turn on Show hidden mods under More."
             elif self.state.view == "current" and not self.state.include_hidden:
                 first_run = True
@@ -1873,6 +1946,7 @@ class LoggerWindow(QWidget):
 
         if not self._listed(event_id):
             return False
+        self._unhide(event_id)
         self._expanded.add(event_id)
         if option_id and self.state.query.strip():
             self._show_all.add(event_id)
@@ -1892,6 +1966,23 @@ class LoggerWindow(QWidget):
         self.tree.setCurrentItem(target)
         self.tree.scrollToItem(target, QAbstractItemView.ScrollHint.PositionAtCenter)
         return True
+
+    def _unhide(self, event_id: str) -> None:
+        """Lift whichever filter hides this install, so "Show" on a card always finds it."""
+
+        event = next((e for e in self.snapshot.events if e["event_id"] == event_id), None)
+        if event is None or not model.filtering(self.state):
+            return
+        if self.state.installers_only and model.is_plain(event):
+            self.state.installers_only = False
+            self.installers_only.blockSignals(True)
+            self.installers_only.setChecked(False)
+            self.installers_only.blockSignals(False)
+            self._settings["installers_only"] = False      # the button and the saved choice always agree
+            self._write_settings()
+        if self.state.status and self.state.status not in model.status_index(self.snapshot).get(event_id, ()):
+            self._set_status_filter("")
+        self._render()
 
     def edit_reminder(self, event: dict[str, Any], option_id: str) -> None:
         existing = next((r for r in self.snapshot.reviews

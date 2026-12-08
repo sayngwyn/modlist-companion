@@ -31,8 +31,11 @@ def keep_off_screen(app) -> None:
     nothing reaches the screen. Set on each top-level widget when Qt polishes it, which is always before a show.
     MO2's Qt has only the windows platform (no offscreen), so this is how the tests stay invisible."""
 
-    global _OFF_SCREEN
-    if _OFF_SCREEN is not None:
+    global _OFF_SCREEN, _APP
+    # Keep the app alive: a test module that made its own app and let it go took the filter with it, and the next
+    # module's new app then showed real windows on the desktop.
+    _APP = app
+    if _OFF_SCREEN is not None and _OFF_SCREEN.parent() is app:
         return
     from PyQt6.QtCore import QEvent, QObject, Qt
     from PyQt6.QtWidgets import QWidget
@@ -43,7 +46,7 @@ def keep_off_screen(app) -> None:
                 watched.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
             return False
 
-    _OFF_SCREEN = _OffScreen()
+    _OFF_SCREEN = _OffScreen(app)
     app.installEventFilter(_OFF_SCREEN)
 
 

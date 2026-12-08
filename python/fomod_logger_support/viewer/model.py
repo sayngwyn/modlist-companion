@@ -20,6 +20,16 @@ from ..core.storage import EventStore, _search_key
 CHOICES = ("all", "picked", "skipped")
 SORTS = ("newest", "oldest", "name")
 VIEWS = ("current", "history")
+# The colored totals at the top of the window, each of which narrows the left list to the mods with that status.
+STATUS_FILTERS = ("missed", "masters", "off", "revisit")
+# What each one is called in the sentence "No mods with ...": the same words the totals use.
+STATUS_WORDS = {
+    "missed": "possible missed patches",
+    "masters": "plugins that can't load",
+    "off": "plugins switched off",
+    "revisit": "reminders to revisit",
+}
+PLAIN_ONLY_MESSAGE = "Every mod here was installed without installer options."
 
 
 @dataclass
@@ -32,6 +42,8 @@ class ViewState:
     view: str = "current"
     include_hidden: bool = False
     instance: str = ""
+    status: str = ""                # one of STATUS_FILTERS: only mods with that status; "" shows them all
+    installers_only: bool = False   # hide the mods installed without installer options (plain zips and folders)
 
 
 @dataclass
@@ -198,6 +210,85 @@ def pending_review(reviews: list[dict[str, Any]], event_id: str, option_id: str)
     return None
 
 
+def status_of_state(state: str) -> str:
+    """The status filter a missed-patch entry's state belongs to."""
+
+    return "missed" if state == "missing" else "masters" if state == "missing-masters" else "off"
+
+
+def status_index(snapshot: Snapshot) -> dict[str, set[str]]:
+    """install -> the status filters that apply to it (a subset of STATUS_FILTERS), read in one pass.
+
+    "missed", "masters" and "off" come from the install's missed-patch entries (the same states the list row and the
+    side cards use); "revisit" from any pending reminder on the install, whole-installer or on one option, including
+    one set on an earlier install of the mod that now points at this one."""
+
+    index: dict[str, set[str]] = {}
+    for item in snapshot.missed:
+        index.setdefault(item["event_id"], set()).add(status_of_state(item.get("state", "missing")))
+    for review in snapshot.reviews:
+        if review.get("state") != "pending":
+            continue
+        for event_id in (review.get("event_id"), (review.get("latest_event") or {}).get("event_id")):
+            if event_id:
+                index.setdefault(event_id, set()).add("revisit")
+    return index
+
+
+def status_counts(snapshot: Snapshot) -> dict[str, int]:
+    """How many missed-patch entries and pending reminders stand behind each colored total."""
+
+    counts: dict[str, int] = dict.fromkeys(STATUS_FILTERS, 0)
+    for item in snapshot.missed:
+        counts[status_of_state(item.get("state", "missing"))] += 1
+    counts["revisit"] = sum(1 for review in snapshot.reviews if review.get("state") == "pending")
+    return counts
+
+
+def passes(event: dict[str, Any], state: ViewState, index: dict[str, set[str]]) -> bool:
+    """Whether the list shows this install under the status filter and "Installers only"."""
+
+    if state.installers_only and is_plain(event):
+        return False
+    return not state.status or state.status in index.get(event["event_id"], ())
+
+
+def filtering(state: ViewState) -> bool:
+    return bool(state.status) or state.installers_only
+
+
+def visible_events(snapshot: Snapshot, state: ViewState) -> list[dict[str, Any]]:
+    """The installs the left list shows: the snapshot's, less what the status filter and "Installers only" hide."""
+
+    if not filtering(state):
+        return snapshot.events
+    index = status_index(snapshot) if state.status else {}
+    return [event for event in snapshot.events if passes(event, state, index)]
+
+
+def empty_filter_message(snapshot: Snapshot, state: ViewState) -> str:
+    """What the list says when the filters leave it empty, though installs were found ("" when nothing is hidden)."""
+
+    if not snapshot.events or not filtering(state):
+        return ""
+    if not state.status:
+        return PLAIN_ONLY_MESSAGE if state.installers_only else ""
+    what = "No mods to revisit" if state.status == "revisit" else f"No mods with {STATUS_WORDS[state.status]}"
+    if state.installers_only:      # both are on: say so, and how to see more
+        return f"{what} among the installers shown. Turn off Installers only or click the chip again to show more."
+    return f"{what}. Click the chip again to show all."
+
+
+def stale_status(snapshot: Snapshot, state: ViewState) -> bool:
+    """Whether the status filter's chip is gone, so the filter can't be clicked off: nothing has that status any
+    more, or (for the patch statuses) the load order wasn't read, so no missed-patch check ran and those chips are
+    hidden. False only while a read has failed: then nothing is known, and a locked database must not lose the filter."""
+
+    if not state.status or snapshot.error:
+        return False
+    return not status_counts(snapshot)[state.status]
+
+
 def option_label(event: dict[str, Any], option_id: str) -> str:
     for step in event.get("steps", []):
         for group in step.get("groups", []):
@@ -267,19 +358,24 @@ def plural(count: int, word: str, many: str | None = None) -> str:
     return f"{count} {word if count == 1 else many or word + 's'}"
 
 
-def summary(snapshot: Snapshot, state: ViewState) -> tuple[str, list[str], str]:
-    """(count, extra parts, alert) for the line under the title."""
+def summary(snapshot: Snapshot, state: ViewState, shown: int | None = None) -> tuple[str, list[str], str]:
+    """(count, extra parts, alert) for the line under the title. ``shown`` is how many installs the list draws
+    after the filters (``len(visible_events(...))``); with a filter on, the count reads "Showing N of M mods"."""
 
     count = len(snapshot.events)
+    narrowed = filtering(state) and shown is not None
     if state.view == "history":
-        text = plural(count, "install") + " in history"
+        text = (f"Showing {shown:,} of {count:,} installs in history" if narrowed and shown is not None
+                else plural(count, "install") + " in history")
+    elif narrowed and shown is not None:
+        text = f"Showing {shown:,} of {count:,} mod{'' if count == 1 else 's'}"
     else:
         text = plural(count, "mod") + (" match" if state.query.strip() else " logged")
     pending = sum(1 for review in snapshot.reviews if review.get("state") == "pending")
     extra = []
     plain = sum(1 for event in snapshot.events if is_plain(event))
     if plain:
-        extra.append(f"{plain:,} without installer options")
+        extra.append(f"{plain:,} without installer options" + (" hidden" if state.installers_only else ""))
     if pending:
         extra.append(f"{pending} to revisit")
     if state.include_hidden:

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.4
+
+Easier to see which mods need attention in a long list (both editions).
+
+- The colored totals at the top of the window (possible missed patches, plugins that
+  can't load, plugins switched off, to revisit) are now buttons. Click one to show only
+  the mods with that status in the list on the left, and click it again to show all.
+  One at a time, and the count says "Showing 12 of 2,000 mods" while one is on. They
+  also work from the keyboard (Tab, then Space or Enter).
+- A new **Installers only** button next to All options, Picked and Skipped hides the
+  mods that were installed without installer options (plain zips and folders). Your
+  choice is remembered the next time you start MO2. It is off by default.
+- The Plus edition's guide said it would bring over your FOMOD Logger 1.x records and
+  named the wrong folder to back up. Plus starts its own records (only the standard
+  edition imports 1.x data), and its data is in `plugins\data\fomod_logger_plus`; the
+  guide now says both.
+
+The standard edition's native installer is unchanged from 1.0.0 (same build);
+only the Python part changed.
+
+
 ## 1.0.3
 
 Fewer false "possible missed patch" warnings, and updates now show their new version (both editions).

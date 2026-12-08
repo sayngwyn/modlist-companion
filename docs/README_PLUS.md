@@ -10,14 +10,13 @@ This is **Modlist Companion (for FOMOD Plus)**. FOMOD Plus installs the mod; Com
 
 ## Coming from FOMOD Logger
 
-Modlist Companion is the new version of FOMOD Logger, under a new name, and the old FOMOD Logger page is retired. Don't run both. The standard edition brings your old records with you, as long as the old data file stays where it is. The Plus edition doesn't import 1.x data.
+Modlist Companion is the new version of FOMOD Logger, under a new name, and the old FOMOD Logger page is retired. Don't run both. The Plus edition doesn't import FOMOD Logger 1.x data: it starts its own records. Only the standard edition brings 1.x records over, so use that one if you want them.
 
-1. Close MO2 and back up your data.
-2. Leave `fomod_data.json` where it is, in the MO2 folder (the one with `ModOrganizer.exe`). Don't delete or move it. Companion reads it once, on its first start, copies your records into its own database and leaves the file alone. With several MO2 instances, keep each one's file in its own folder.
-3. Put MO2's own installer back: rename `plugins\installer_fomod_original.dll` to `installer_fomod.dll` (replacing the 1.x copy) and delete `plugins\installer_fomod_logger.dll`. If the original is missing, take `installer_fomod.dll` from your Mod Organizer download.
-4. Install Companion (steps below), start MO2 once, and open Companion to check your records are there.
+1. Close MO2 and back up your data, including `plugins\data\fomod_logger_plus` if it already exists.
+2. Put MO2's own installer back: rename `plugins\installer_fomod_original.dll` to `installer_fomod.dll` (replacing the 1.x copy) and delete `plugins\installer_fomod_logger.dll`. If the original is missing, take `installer_fomod.dll` from your Mod Organizer download.
+3. Install Companion (steps below), start MO2 once, and open Companion. **More > Scan existing mods...** records the mods you already have.
 
-Started MO2 before the file was in place? It won't look again. Close MO2, back up `plugins\data\fomod_logger`, delete the file in it that starts with `.legacy-migration-v1`, make sure `fomod_data.json` is in the MO2 folder, and start MO2 again. The import brings in what 1.x recorded about your installs; it doesn't add reminders you never set.
+Plus never reads or changes your old `fomod_data.json`, so it stays safe where it is if you ever move to the standard edition. Only that edition imports it.
 
 ## How it works
 
@@ -45,13 +44,13 @@ Install **one edition**, never both.
 
 | Your FOMOD installer | Companion edition |
 |---|---|
-| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.0.3.zip` |
-| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.0.3.zip` |
+| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.0.4.zip` |
+| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.0.4.zip` |
 
 1. Close MO2 and back up any existing Companion data.
 2. If the standard edition is installed, remove `plugins/fomod_logger.dll`, `plugins/fomod_logger.py`, `fomod_logger_docs/` and `fomod_logger-manifest.json` first. Both editions share `plugins/fomod_logger_support/`; the package you extract supplies that folder.
 3. Upgrading from FOMOD Logger 1.x? Restore MO2's stock installer as described in the [upgrade guide](https://github.com/sayngwyn/modlist-companion/blob/main/docs/INSTALL_UPGRADE_ROLLBACK.md) first.
-4. Extract `modlist-companion-plus-1.0.3.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** Keep FOMOD Plus installed and enabled.
+4. Extract `modlist-companion-plus-1.0.4.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** Keep FOMOD Plus installed and enabled.
 5. Start MO2. **FOMOD Logger Plus** should load without a problem notice. Open **Modlist Companion (for FOMOD Plus)** from the tools menu. Use **More > Scan existing mods...** to pick up earlier installs; new installs appear automatically.
 
 Data lives in `<MO2 plugin data folder>/fomod_logger_plus/`, separate from the standard edition's data. Internal plugin names remain FOMOD Logger Plus for compatibility.
