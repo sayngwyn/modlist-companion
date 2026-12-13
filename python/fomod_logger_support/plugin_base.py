@@ -41,8 +41,8 @@ _PROFILE_FILES = ("plugins.txt", "loadorder.txt", "modlist.txt")
 _PROFILE_DEBOUNCE_MS = 100
 _WINDOW_ERROR_SECONDS = 600
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
-_PUBLIC_SEMVER = "1.0.4"
-_MO2_VERSION = "1.0.4"
+_PUBLIC_SEMVER = "1.0.5"
+_MO2_VERSION = "1.0.5"
 # MO2 creates a mod's folder after the installer starts; allow for clock rounding.
 _CREATED_SLACK_SECONDS = 120
 # A new-patch check waits for MO2 to list the new mod and its plugins; it gives up after this.
@@ -643,6 +643,29 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
 
         return False
 
+    def _held_elsewhere(self, mod_list, snapshot: dict, plugins: list[str], scanned: dict) -> set[str]:
+        """Which of these plugin names (folded) the list already has from somewhere else: the game itself, or a mod
+        that is switched on and isn't itself waiting for its own look (ESLifier's output holds copies of plugins
+        other mods provide). Read when the look runs, from the mods' folders: MO2 names only the winning copy's mod
+        as a plugin's origin, and a mod switched off, or gone, doesn't count. The folders are read at most once per
+        look (``scanned`` keeps them for the other mods checked in it), and only when the game doesn't hold them all."""
+
+        wanted = {plugin.casefold() for plugin in plugins}
+        held = wanted & {str(plugin).casefold() for plugin in snapshot.get("base_plugins") or []}
+        if wanted - held:
+            if "names" not in scanned:
+                others = [name for name in snapshot.get("mods", []) if name.casefold() not in self._install_checks]
+                names = {plugin.casefold() for plugin in self._plugins_of(mod_list, others)}
+                # Overwrite always takes part, but MO2 doesn't mark it switched on (its state has no ACTIVE flag).
+                try:
+                    names.update(entry.name.casefold() for entry in os.scandir(str(self._organizer.overwritePath()))
+                                 if entry.is_file() and entry.name.casefold().endswith(_PLUGIN_SUFFIXES))
+                except Exception:
+                    pass    # no Overwrite folder to read: nothing in it counts
+                scanned["names"] = names
+            held |= wanted & scanned["names"]
+        return held
+
     def _track_mods(self, snapshot: dict, mod_plugins: dict[str, set[str]]) -> None:
         """Notice mods that are new since the last look, and mods that gained plugins (an update).
 
@@ -684,6 +707,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         listed = {name.casefold() for name in [*snapshot.get("active_plugins", []), *snapshot.get("unchecked_plugins", [])]}
         waiting: dict[str, tuple[str, set[str] | None, float]] = {}
         due: list[tuple[str, str, list[str], bool, bool]] = []
+        scanned: dict = {}
         for key, (name, only, queued) in self._install_checks.items():
             if self._check_held(key):
                 waiting[key] = (name, only, now)    # held up for as long as it takes, however long that is
@@ -698,6 +722,11 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
             if key in enabled and any(plugin.casefold() not in listed for plugin in plugins):
                 waiting[key] = (name, only, queued)  # switched on, but MO2 hasn't listed its plugins yet
                 continue
+            # A plugin is news only when the list has no other copy of it (ESLifier's copies, an update that adds a
+            # plugin another mod already provides).
+            if plugins:
+                held = self._held_elsewhere(mod_list, snapshot, plugins, scanned)
+                plugins = [plugin for plugin in plugins if plugin.casefold() not in held]
             due.append((key, spelled, plugins, only is None, key in enabled))
         added = False
         if due and self._alerts_setting and snapshot.get("instance_id"):

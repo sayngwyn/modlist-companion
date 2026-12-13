@@ -528,10 +528,10 @@ def test_final_public_and_mo2_version_identities() -> None:
     header = (ROOT / "src" / "fomodloggerversion.h").read_text(encoding="utf-8")
     installer = (ROOT / "src" / "installerfomod.cpp").read_text(encoding="utf-8")
 
-    # The Python plugin is 1.0.4; the native installer is the unchanged 1.0.0 build
+    # The Python plugin is 1.0.5; the native installer is the unchanged 1.0.0 build
     # (release_identity.json native_version), so the header below stays at 1.0.0.
-    assert '_PUBLIC_SEMVER = "1.0.4"' in plugin
-    assert '_MO2_VERSION = "1.0.4"' in plugin
+    assert '_PUBLIC_SEMVER = "1.0.5"' in plugin
+    assert '_MO2_VERSION = "1.0.5"' in plugin
     assert (
         "mobase.VersionInfo(_MO2_VERSION, mobase.VersionScheme.REGULAR)" in plugin
     )
@@ -1134,6 +1134,7 @@ def test_fix_closes_mo2s_problem_dialog_first_and_only_that_one(tmp_path, monkey
             plugin._has_alerts = True
             plugin._install_checks.clear()
             plugin._known_mods.pop("village")
+            plugin._known_plugins.pop("village")    # as _on_mod_removed forgets both: installing it again is new
             _look(plugin, _with_village(), _base()[0])
         plugin.startGuidedFix(plugin.activeProblems()[0])
         assert steps == expected
@@ -1175,6 +1176,7 @@ def test_the_alert_goes_when_its_patch_is_dealt_with(tmp_path, monkeypatch):
         store.delete_review({"event_id": GRASS_ID, "option_id": VILLAGE_OPTION})
         store.forget_patch_alerts(_with_village()[0]["instance_id"], "Village")
     plugin._known_mods.pop("village")
+    plugin._known_plugins.pop("village")    # as _on_mod_removed forgets both: installing it again is new
     _look(plugin, _with_village(), _base()[0])
     assert plugin.activeProblems() == [100]
     patched = (_snapshot("Bridges.esp", "Village.esp", "GP - Village.esp", mods=("Bridges", "Village")), _with_village()[1])
@@ -1317,6 +1319,158 @@ def test_reinstalling_a_mod_is_not_new_whether_replaced_or_merged(tmp_path, monk
     # Merge: the same plugin again, now listed before MO2 announces the install.
     _look(plugin, _with_village(), _with_village()[0])
     assert plugin.activeProblems() == []
+
+
+def _eslifier_output(folders, *plugins: str) -> None:
+    """The new mod's folder holds copies of plugins other mods already provide (what ESLifier writes); none, empty."""
+
+    folder = folders["ESLifier Output"]
+    for stale in folder.iterdir():
+        stale.unlink()
+    for name in plugins:
+        (folder / name).write_bytes(b"TES4")
+
+
+def test_a_new_mod_that_only_holds_plugins_the_list_already_had_raises_no_alert(tmp_path, monkeypatch):
+    # ESLifier's output: a new mod whose plugins have the names of plugins other mods already provide. The skipped
+    # Village patch is a card in the window already; that Village.esp is "new" only to this mod is no news.
+    _module, plugin, folders = _alert_plugin(tmp_path, monkeypatch, "alert_eslifier_test", mods=("ESLifier Output",))
+    _eslifier_output(folders, "Village.esp")
+    _look(plugin, _with_village())    # the baseline: Village is installed and its patch is skipped
+    assert plugin.activeProblems() == []
+    # The output wins Village.esp, so MO2 names it as that plugin's origin and Village's own set is empty.
+    output = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village", "ESLifier Output")),
+              _plugins(Bridges="Bridges.esp", Village="", **{"ESLifier Output": "Village.esp"}))
+    _look(plugin, output, _with_village()[0])
+    assert plugin.activeProblems() == [] and plugin._install_checks == {}
+    assert plugin.invalidated == []
+
+
+def test_a_new_mod_of_plugin_copies_switched_on_later_raises_no_alert(tmp_path, monkeypatch):
+    # A new mod arrives switched off and is watched until it is on; the copies still aren't news then.
+    _module, plugin, folders = _alert_plugin(tmp_path, monkeypatch, "alert_eslifier_off_test", mods=("ESLifier Output",))
+    _eslifier_output(folders, "Village.esp")
+    _look(plugin, _with_village())
+    copies = _plugins(Bridges="Bridges.esp", Village="", **{"ESLifier Output": "Village.esp"})
+    off = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village"), disabled_mods=("ESLifier Output",)), copies)
+    _look(plugin, off, _with_village()[0])
+    assert plugin.activeProblems() == [] and plugin._enable_watch == {"eslifier output": "ESLifier Output"}
+    on = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village", "ESLifier Output")), copies)
+    _look(plugin, on, off[0])
+    assert plugin.activeProblems() == [] and plugin._enable_watch == {} and plugin._install_checks == {}
+
+
+def test_an_empty_output_mod_made_early_and_filled_later_raises_no_alert(tmp_path, monkeypatch):
+    # The output mod is made empty before Village is installed (MO2 leaves a new mod off). ESLifier fills it later
+    # with a copy of Village.esp, then it is switched on: Village's own alert stays Village's, nothing new is raised.
+    _module, plugin, folders = _alert_plugin(tmp_path, monkeypatch, "alert_eslifier_early_test", mods=("ESLifier Output",))
+    _eslifier_output(folders)
+    _look(plugin, _base())
+    empty = (_snapshot("Bridges.esp", mods=("Bridges",), disabled_mods=("ESLifier Output",)), _base()[1])
+    _look(plugin, empty, _base()[0])
+    assert plugin.activeProblems() == [] and plugin._enable_watch == {"eslifier output": "ESLifier Output"}
+    village = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village"), disabled_mods=("ESLifier Output",)),
+               _plugins(Bridges="Bridges.esp", Village="Village.esp"))
+    _look(plugin, village, empty[0])
+    assert plugin.activeProblems() == [100] and plugin.shortDescription(100) == "New patches available for Village"
+    _eslifier_output(folders, "Village.esp")
+    on = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village", "ESLifier Output")),
+          _plugins(Bridges="Bridges.esp", Village="", **{"ESLifier Output": "Village.esp"}))
+    _look(plugin, on, village[0])
+    assert plugin.activeProblems() == [100] and plugin.shortDescription(100) == "New patches available for Village"
+    assert plugin._enable_watch == {} and plugin._install_checks == {}
+
+
+def test_mods_checked_in_one_look_read_the_other_mods_folders_once(tmp_path, monkeypatch):
+    # A batch install: every new mod is checked in the same look, and the switched-on mods' folders are read once
+    # for all of them, not once per mod. Mods arriving together don't count each other's copies.
+    _module, plugin, _folders = _alert_plugin(tmp_path, monkeypatch, "alert_scan_once_test", mods=("Extra", "More"))
+    _look(plugin, _base())
+    real, reads = plugin._plugins_of, []
+    plugin._plugins_of = lambda mod_list, names: reads.append(list(names)) or real(mod_list, names)
+    batch = (_snapshot("Bridges.esp", "Village.esp", "Extra.esp", "More.esp", mods=("Bridges", "Village", "Extra", "More")),
+             _plugins(Bridges="Bridges.esp", Village="Village.esp", Extra="Extra.esp", More="More.esp"))
+    _look(plugin, batch, _base()[0])
+    assert plugin.activeProblems() == [100] and plugin.shortDescription(100) == "New patches available for Village"
+    assert reads.count(["Grass Patches", "Bridges"]) == 1
+
+
+def test_a_copy_in_overwrite_counts_as_already_had(tmp_path, monkeypatch):
+    # Village.esp already sits in Overwrite (a tool's output). MO2 never marks Overwrite switched on, but it always
+    # takes part: a new mod bringing the same plugin is no news.
+    _module, plugin, _folders = _alert_plugin(tmp_path, monkeypatch, "alert_overwrite_test")
+    overwrite = tmp_path / "overwrite"
+    overwrite.mkdir()
+    (overwrite / "Village.esp").write_bytes(b"TES4")
+    plugin._organizer.overwritePath = lambda: str(overwrite)
+    had = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges",), disabled_mods=("Overwrite",)),
+           _plugins(Bridges="Bridges.esp"))
+    _look(plugin, had)
+    village = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village"), disabled_mods=("Overwrite",)),
+               _plugins(Bridges="Bridges.esp", Village="Village.esp"))
+    _look(plugin, village, had[0])
+    assert plugin.activeProblems() == [] and plugin._install_checks == {}
+
+
+def test_a_plugin_name_that_left_the_list_is_news_when_a_new_mod_brings_it(tmp_path, monkeypatch):
+    # Bridges once shipped a Village.esp, and an update dropped it. Installing Village later is news: only what the
+    # list holds now counts, not every name a mod ever had.
+    _module, plugin, _folders = _alert_plugin(tmp_path, monkeypatch, "alert_left_list_test")
+    had = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges",)), _plugins(Bridges="Bridges.esp,Village.esp"))
+    _look(plugin, had)
+    _look(plugin, _base(), had[0])    # the update without Village.esp
+    _look(plugin, _with_village(), _base()[0])
+    assert plugin.activeProblems() == [100] and plugin.shortDescription(100) == "New patches available for Village"
+
+
+def test_a_copy_in_a_switched_off_mod_does_not_make_a_plugin_old_news(tmp_path, monkeypatch):
+    # An old copy of Village sits switched off; installing the new Village (on) is still news.
+    _module, plugin, folders = _alert_plugin(tmp_path, monkeypatch, "alert_disabled_copy_test", mods=("Village Old",))
+    (folders["Village Old"] / "Village.esp").write_bytes(b"TES4")
+    old = (_snapshot("Bridges.esp", mods=("Bridges",), disabled={"Village.esp": "Village Old"},
+                     disabled_mods=("Village Old",)),
+           _plugins(Bridges="Bridges.esp", **{"Village Old": "Village.esp,Village Old.esp"}))
+    _look(plugin, old)
+    new = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village"), disabled={"Village.esp": "Village Old"},
+                     disabled_mods=("Village Old",)),
+           _plugins(Bridges="Bridges.esp", Village="Village.esp", **{"Village Old": "Village.esp,Village Old.esp"}))
+    _look(plugin, new, old[0])
+    assert plugin.activeProblems() == [100] and plugin.shortDescription(100) == "New patches available for Village"
+
+
+def test_a_new_mod_with_several_plugins_the_list_already_had_raises_no_alert(tmp_path, monkeypatch):
+    _module, plugin, folders = _alert_plugin(tmp_path, monkeypatch, "alert_eslifier_many_test", event=_two_patch_event(),
+                                             mods=("Core", "ESLifier Output"))
+    _eslifier_output(folders, "Village.esp", "Bridges.esp")
+    both = (_snapshot("Village.esp", "Bridges.esp", mods=("Core", "Village", "Bridges")),
+            _plugins(Core="", Village="Village.esp", Bridges="Bridges.esp"))
+    _look(plugin, both)
+    output = (_snapshot("Village.esp", "Bridges.esp", mods=("Core", "Village", "Bridges", "ESLifier Output")),
+              _plugins(Core="", Village="", Bridges="", **{"ESLifier Output": "Village.esp,Bridges.esp"}))
+    _look(plugin, output, both[0])
+    assert plugin.activeProblems() == [] and plugin._install_checks == {}
+
+
+def test_a_new_mod_still_alerts_for_a_plugin_that_is_new_to_the_list(tmp_path, monkeypatch):
+    # The same new mod, but Village.esp is genuinely new to the list (only Bridges.esp was there): an alert, once.
+    _module, plugin, folders = _alert_plugin(tmp_path, monkeypatch, "alert_eslifier_new_test", mods=("ESLifier Output",))
+    _eslifier_output(folders, "Village.esp", "Bridges.esp")
+    _look(plugin, _base())
+    output = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "ESLifier Output")),
+              _plugins(Bridges="", **{"ESLifier Output": "Bridges.esp,Village.esp"}))
+    _look(plugin, output, _base()[0])
+    assert plugin.activeProblems() == [100]
+    assert plugin.shortDescription(100) == "New patches available for ESLifier Output"
+    assert "Village patch: patch for ESLifier Output;" in plugin.fullDescription(100)
+
+
+def test_an_update_that_gains_a_plugin_another_mod_already_provides_raises_no_alert(tmp_path, monkeypatch):
+    _module, plugin, _folders = _alert_plugin(tmp_path, monkeypatch, "alert_update_dup_test")
+    _look(plugin, _with_village())
+    gained = (_snapshot("Bridges.esp", "Village.esp", mods=("Bridges", "Village")),
+              _plugins(Bridges="Bridges.esp,Village.esp", Village=""))
+    _look(plugin, gained, _with_village()[0])
+    assert plugin.activeProblems() == [] and plugin._install_checks == {}
 
 
 def test_an_update_that_adds_a_plugin_only_counts_patches_for_that_plugin(tmp_path, monkeypatch):

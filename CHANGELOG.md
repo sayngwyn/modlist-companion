@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.5
+
+Two fixes (both editions).
+
+- MO2's "new patches available" notice no longer fires for plugins your list already
+  had. Tools like ESLifier put changed copies of existing plugins into one new output
+  mod, and Companion used to announce every patch for those plugins again as if the
+  mod were a fresh install. The same goes for an update that adds a plugin another mod
+  already provides. A plugin that is new to your list still gets its notice. A wrong
+  notice that 1.0.4 already raised stays until you deal with it once: press its Fix
+  button in MO2's notifications and Companion opens on the patch, which clears it.
+- The Close button in "Scan existing mods..." now closes the window. Before, only the
+  title bar's X did.
+
+The standard edition's native installer is unchanged from 1.0.0 (same build);
+only the Python part changed.
+
 ## 1.0.4
 
 Easier to see which mods need attention in a long list (both editions).

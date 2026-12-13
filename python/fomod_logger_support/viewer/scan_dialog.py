@@ -97,15 +97,19 @@ class ScanDialog(QDialog):
             self._on_finished(summary)
 
     def _pressed(self) -> None:
+        self.reject()
+
+    def reject(self) -> None:
+        """The button, Escape and the title bar's close are one thing: while a scan runs they stop it; after it they
+        close the dialog. QDialog's own reject() is what hides it: QDialog.closeEvent calls reject() and ignores the
+        close if the dialog is still visible afterwards, so this must never end in close() (it would just recurse)."""
+
         if self.running:
             self._scanner.cancel()
             self.button.setEnabled(False)
             self.status.setText("Stopping after the mod being read…")
             return
-        self.close()
-
-    def reject(self) -> None:  # Escape and the title bar's close: the same as the button
-        self._pressed()
+        super().reject()
 
     def stop(self) -> None:
         """The window is closing: end a scan that is still running (it stops before its next mod) and hide."""

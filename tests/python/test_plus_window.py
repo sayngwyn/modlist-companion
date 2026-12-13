@@ -117,6 +117,71 @@ def test_the_scan_dialog_cancels_and_closing_it_cancels(qt, tmp_path, installati
     window.deleteLater()
 
 
+def _press_escape(widget) -> None:
+    # MO2's Qt has no QtTest module, so send the key press the way the event loop would.
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QKeyEvent
+    from PyQt6.QtWidgets import QApplication
+
+    QApplication.sendEvent(widget, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+
+
+def _shown_scan_dialog(qt, tmp_path, installation_event, *, finished: bool):
+    """A scan dialog that Qt treats as visible (WA_DontShowOnScreen keeps it off the desktop), as in MO2. The
+    other scan tests never show it, which is how a Close button that did nothing got through."""
+
+    scanner = _Scanner(count=2)
+    window = qt.LoggerWindow(_store(tmp_path, installation_event), scanner=scanner)
+    dialog = window.scan_existing(show=True)
+    assert dialog.isVisible() and dialog.running
+    if finished:
+        scanner.running = False
+        scanner.started[1](ScanSummary(total=2, rebuilt=2))
+        assert not dialog.running and dialog.button.text() == "Close"
+    return window, dialog, scanner
+
+
+def test_the_close_button_really_closes_a_shown_scan_dialog(qt, tmp_path, installation_event):
+    window, dialog, scanner = _shown_scan_dialog(qt, tmp_path, installation_event, finished=True)
+    dialog.button.click()
+    assert not dialog.isVisible() and scanner.cancelled == 0
+    window.deleteLater()
+
+
+def test_escape_and_the_title_bar_close_really_close_a_finished_scan_dialog(qt, tmp_path, installation_event):
+    window, dialog, scanner = _shown_scan_dialog(qt, tmp_path, installation_event, finished=True)
+    _press_escape(dialog)
+    assert not dialog.isVisible()
+    dialog.show()
+    assert dialog.isVisible()
+    assert dialog.close() is True and not dialog.isVisible()       # what the title bar's X does
+    assert scanner.cancelled == 0
+    window.deleteLater()
+
+
+def test_the_button_escape_and_x_cancel_a_running_scan_instead_of_closing(qt, tmp_path, installation_event):
+    window, dialog, scanner = _shown_scan_dialog(qt, tmp_path, installation_event, finished=False)
+    dialog.button.click()
+    assert scanner.cancelled == 1 and dialog.isVisible() and not dialog.button.isEnabled()
+    _press_escape(dialog)
+    assert scanner.cancelled == 2 and dialog.isVisible()
+    dialog.close()
+    assert scanner.cancelled == 3 and dialog.isVisible()           # the scan is told to stop; the dialog stays up
+    scanner.running = False
+    scanner.started[1](ScanSummary(total=2, rebuilt=1, cancelled=True))
+    assert dialog.button.isEnabled() and dialog.button.text() == "Close"
+    dialog.button.click()
+    assert not dialog.isVisible()
+    window.deleteLater()
+
+
+def test_a_scan_dialog_closed_with_its_window_or_stop_hides_and_cancels(qt, tmp_path, installation_event):
+    window, dialog, scanner = _shown_scan_dialog(qt, tmp_path, installation_event, finished=False)
+    window.close()
+    assert scanner.cancelled == 1 and not dialog.isVisible()
+    window.deleteLater()
+
+
 def test_a_scan_already_running_is_not_started_twice(qt, tmp_path, installation_event):
     scanner = _Scanner(count=1)
     scanner.running = True
