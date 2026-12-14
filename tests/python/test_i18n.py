@@ -251,7 +251,9 @@ def test_mo2_language_setting_is_read_from_its_ini(tmp_path, monkeypatch):
     assert i18n.apply_mo2_language(tmp_path, ["ru-RU", "en-US"]) == "ru"
     _ini(tmp_path, "[Settings]\nstyle=x\n")
     assert i18n.apply_mo2_language(tmp_path, ["en-US"]) == "en"
-    assert i18n.apply_mo2_language(tmp_path / "missing", ["ru-RU"]) == "en"
+    # No ini anywhere is not "unreadable": MO2 with no ini has no language setting, so the system's language decides.
+    assert i18n.apply_mo2_language(tmp_path / "missing", ["ru-RU"]) == "ru"
+    assert i18n.apply_mo2_language(tmp_path / "missing", ["en-US"]) == "en"
 
 
 def test_the_override_variable_wins(tmp_path, monkeypatch):

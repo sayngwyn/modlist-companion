@@ -10,6 +10,26 @@ os.environ["MODLIST_COMPANION_LANGUAGE"] = "en"
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _no_real_mo2_instance(monkeypatch):
+    """The language finder asks Qt for MO2's folder and its user-wide instance name: never let a test see this
+    machine's real MO2 (tests that look at the finder pass their own values)."""
+
+    import sys
+    from pathlib import Path
+
+    package_root = str(Path(__file__).resolve().parents[2] / "python")
+    if package_root not in sys.path:
+        sys.path.insert(0, package_root)
+    from fomod_logger_support import i18n
+
+    monkeypatch.setattr(i18n, "_default_data_path", lambda: "")
+    monkeypatch.setattr(i18n, "_default_app_dir", lambda: "")
+    monkeypatch.setattr(i18n, "_default_instance_name", lambda: "")
+    monkeypatch.setattr(i18n, "_default_local_roots", lambda: [])
+    yield
+
+
 @pytest.fixture
 def installation_event() -> dict:
     return {

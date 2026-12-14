@@ -1,6 +1,7 @@
 """The window's and MO2-facing text in the language MO2 is set to (English or Russian).
 
-Plain Python on purpose (json, os, pathlib, re, sys, typing only): no Qt, no mobase, so the tests and MO2's
+Plain Python on purpose (json, os, pathlib, re, sys, typing only): no mobase, and Qt only inside the three small
+readers that ask MO2's own settings where its ini is (imported there, never at module level), so the tests and MO2's
 problem-check thread can use it freely. Nothing here ever raises to a caller: a missing entry, a bad translation file
 or any error gives back the English source, so English users see exactly the text the code holds.
 
@@ -260,7 +261,16 @@ def mo2_language_setting(base_path: object) -> str | None:
     when the file can't be read. MO2 has no Python API for its language; this is the value its Settings dialog keeps."""
 
     try:
-        text = _decode_ini((Path(str(base_path)) / "ModOrganizer.ini").read_bytes())
+        return _ini_language_setting(Path(str(base_path)) / "ModOrganizer.ini")
+    except Exception:
+        return None
+
+
+def _ini_language_setting(ini: Path) -> str | None:
+    """The same for one ini file: its ``[Settings] language=`` ("" when empty or missing), None when it can't be read."""
+
+    try:
+        text = _decode_ini(ini.read_bytes())
     except Exception:
         return None       # unreadable or not text we can decode: we do not know, which is not the same as "empty"
     try:
@@ -284,9 +294,202 @@ def mo2_language_setting(base_path: object) -> str | None:
         return None
 
 
+# How MO2 itself picks the ModOrganizer.ini it runs on (modorganizer/src/instancemanager.cpp, currentInstance):
+#   1. ``portable.txt`` beside ModOrganizer.exe: the portable instance, whose ini sits beside the exe.
+#   2. Otherwise the name in the user-wide setting QSettings("Mod Organizer Team", "Mod Organizer") "CurrentInstance"
+#      (the registry on Windows): the instance folder is <AppLocalDataLocation>/<name>, i.e.
+#      %LOCALAPPDATA%\ModOrganizer\<name>, and the ini is in it. The instance's base_directory, which is what
+#      ``organizer.basePath()`` returns, can be anywhere else: the ini is not necessarily there.
+#   3. An empty name with a ModOrganizer.ini beside the exe: the portable instance again.
+# What this plugin does with that (``mo2_ini_candidates``): MO2 itself publishes the running instance's folder as
+# the Qt application property "dataPath" (moapplication.cpp, set before plugins load; the portable instance's is the
+# exe folder), and <dataPath>/ModOrganizer.ini is the ini MO2 runs on, however it was started (``-i``, a shortcut, the
+# user-wide name). That is tried FIRST. Only when it isn't set (or has no ini) do the fallbacks apply, in this order:
+# ``portable.txt``'s ini, the base folder's ini, then CurrentInstance's (the name finds an instance whose base_directory
+# is elsewhere). The fallbacks' one blind spot, a custom base_directory with no ini there plus an ``-i`` start for an
+# instance that isn't the current one, only exists where dataPath is missing.
+_MO2_INI = "ModOrganizer.ini"
+_MO2_GLOBAL_ORGANIZATION = "Mod Organizer Team"
+_MO2_GLOBAL_APPLICATION = "Mod Organizer"
+
+
+def _default_app_dir() -> str:
+    """The folder of ModOrganizer.exe ("" before a Qt application exists or on any failure)."""
+
+    try:
+        from PyQt6.QtCore import QCoreApplication
+
+        if QCoreApplication.instance() is None:
+            return ""
+        return str(QCoreApplication.applicationDirPath() or "")
+    except Exception:
+        return ""
+
+
+def _default_data_path() -> str:
+    """The running MO2 instance's folder, from the Qt application property "dataPath" that MO2 sets itself ("" when
+    there is no Qt application, the property is missing or not text, or on any failure)."""
+
+    try:
+        from PyQt6.QtCore import QCoreApplication
+
+        application = QCoreApplication.instance()
+        if application is None:
+            return ""
+        value = application.property("dataPath")
+        return value.strip() if isinstance(value, str) else ""
+    except Exception:
+        return ""
+
+
+def _default_instance_name() -> str:
+    """MO2's user-wide "CurrentInstance" ("" when none is set or it can't be read). Read through QSettings exactly as
+    MO2 does (not winreg: MO2's bundled Python may not have it)."""
+
+    try:
+        from PyQt6.QtCore import QSettings
+
+        value = QSettings(_MO2_GLOBAL_ORGANIZATION, _MO2_GLOBAL_APPLICATION).value("CurrentInstance", "")
+        return str(value or "")
+    except Exception:
+        return ""
+
+
+def _default_local_roots() -> list[str]:
+    """Where MO2 keeps its non-portable instances: QStandardPaths' AppLocalDataLocation (as MO2 does), then
+    %LOCALAPPDATA%\\ModOrganizer, which is the same folder in practice."""
+
+    roots: list[str] = []
+    try:
+        from PyQt6.QtCore import QStandardPaths
+
+        found = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+        if found:
+            roots.append(str(found))
+    except Exception:
+        pass
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if local:
+        roots.append(str(Path(local) / "ModOrganizer"))
+    return roots
+
+
+def mo2_ini_candidates(
+    base_path: object = None,
+    profile_path: object = None,
+    *,
+    app_dir: object = None,
+    instance_reader: Callable[[], object] | None = None,
+    local_roots: object = None,
+    data_path: object = None,
+) -> list[Path]:
+    """Every place MO2's ModOrganizer.ini may be, in the order MO2 itself would pick it, then the fallbacks. Never raises.
+
+    0. ``<dataPath>/ModOrganizer.ini``: MO2's own answer, the folder of the running instance (the Qt property "dataPath"
+       MO2 sets before plugins load), whatever way MO2 was started. Skipped when it isn't set.
+    1. ``<app_dir>/ModOrganizer.ini`` when ``<app_dir>/portable.txt`` exists (the portable instance).
+    2. ``<base_path>/ModOrganizer.ini``: the running instance's own folder in the default layout (what this plugin read
+       before 1.0.7). It goes before the user-wide name, which names the last instance chosen, not necessarily this one
+       (MO2 started with ``-i`` or a moshortcut never writes it). Skipped when the base folder has no ini.
+    3. ``<local root>/<CurrentInstance>/ModOrganizer.ini`` for the user-wide instance name (a non-portable instance
+       whose base folder is somewhere else).
+    4. ``<app_dir>/ModOrganizer.ini`` (a portable instance with no name set).
+    5. ``<profile_path>/../../ModOrganizer.ini`` (``base_path`` is the instance's base folder, profiles sit in it).
+
+    ``data_path`` (None: MO2's "dataPath" property; "" for none), ``app_dir`` (None: Qt's application folder; "" for
+    none), ``instance_reader`` (None: QSettings) and ``local_roots`` (None: AppLocalDataLocation and
+    %LOCALAPPDATA%\\ModOrganizer) are for tests."""
+
+    found: list[Path] = []
+
+    def add(path: Path) -> None:
+        if path not in found:
+            found.append(path)
+
+    try:
+        data = str(data_path if data_path is not None else _default_data_path()).strip()
+        if data:
+            add(Path(data) / _MO2_INI)
+    except Exception:
+        pass
+
+    try:
+        application = str(app_dir if app_dir is not None else _default_app_dir()).strip()
+    except Exception:
+        application = ""
+    app = Path(application) if application else None
+
+    try:
+        if app is not None and (app / "portable.txt").is_file():
+            add(app / _MO2_INI)
+    except Exception:
+        pass
+    try:
+        # The running instance's own folder comes before the user-wide name: MO2 started for another instance
+        # (``-i`` or a moshortcut) never writes CurrentInstance, which still names the last one chosen. In the default
+        # layout the base folder is the instance folder; with a base folder elsewhere there is no ini in it, so
+        # this candidate is skipped and the name below finds the ini under AppData.
+        if base_path is not None and str(base_path).strip():
+            add(Path(str(base_path)) / _MO2_INI)
+    except Exception:
+        pass
+    try:
+        name = str((instance_reader or _default_instance_name)() or "").strip()
+        if name:
+            roots = local_roots if local_roots is not None else _default_local_roots()
+            for root in roots:  # type: ignore[union-attr]
+                if str(root).strip():
+                    add(Path(str(root)) / name / _MO2_INI)
+    except Exception:
+        pass
+    try:
+        if app is not None:
+            add(app / _MO2_INI)
+    except Exception:
+        pass
+    try:
+        if profile_path is not None and str(profile_path).strip():
+            add(Path(str(profile_path)).parent.parent / _MO2_INI)
+    except Exception:
+        pass
+    return found
+
+
+def find_mo2_ini(*args: Any, **kwargs: Any) -> Path | None:
+    """The first of ``mo2_ini_candidates(...)`` that exists as a file, or None. Never raises."""
+
+    try:
+        for candidate in mo2_ini_candidates(*args, **kwargs):
+            try:
+                if candidate.is_file():
+                    return candidate
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def mo2_language_for_instance(*args: Any, **kwargs: Any) -> str | None:
+    """MO2's language setting, found the way MO2 finds its ini (see ``mo2_ini_candidates``; same arguments).
+    The text of ``[Settings] language=``; "" when there is no value to read: the key is empty or missing, or no
+    ModOrganizer.ini exists anywhere (MO2 with no ini has no language setting and uses the system's UI language);
+    None when an ini exists but can't be read or decoded (we do not know: English)."""
+
+    try:
+        ini = find_mo2_ini(*args, **kwargs)
+        if ini is None:
+            return ""
+        return _ini_language_setting(ini)
+    except Exception:
+        return None
+
+
 def resolve_language(setting: str | None, system_languages: object = ()) -> str:
     """The language to use: the env override first, then MO2's setting, then (when the setting is empty, as MO2
-    does) the system's first UI language. Default and failure: English."""
+    does) the system's first UI language. ``setting`` None means an ini was found but could not be read: English.
+    "No ini at all" is not None: ``mo2_language_for_instance`` hands it over as "" (the system's language).
+    Default and failure: English."""
 
     try:
         forced = os.environ.get(OVERRIDE_VARIABLE, "").strip()
@@ -302,11 +505,16 @@ def resolve_language(setting: str | None, system_languages: object = ()) -> str:
         return "en"
 
 
-def apply_mo2_language(base_path: object, system_languages: object = ()) -> str:
-    """Read MO2's language for the instance at ``base_path`` and switch to it (call on MO2's main thread only)."""
+def apply_mo2_language(
+    base_path: object, system_languages: object = (), profile_path: object = None, **lookup: Any
+) -> str:
+    """Find MO2's ini (``mo2_ini_candidates``: MO2's own rules, then ``base_path`` and the profile's instance folder),
+    read its language and switch to it (call on MO2's main thread only). No ini anywhere: the system's UI language,
+    as MO2 does with no setting. An ini that can't be read: English. ``lookup`` is for tests."""
 
     try:
-        return set_language(resolve_language(mo2_language_setting(base_path), system_languages))
+        setting = mo2_language_for_instance(base_path, profile_path, **lookup)
+        return set_language(resolve_language(setting, system_languages))
     except Exception:
         return set_language("en")
 

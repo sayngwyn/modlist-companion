@@ -42,8 +42,8 @@ _PROFILE_FILES = ("plugins.txt", "loadorder.txt", "modlist.txt")
 _PROFILE_DEBOUNCE_MS = 100
 _WINDOW_ERROR_SECONDS = 600
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
-_PUBLIC_SEMVER = "1.0.6"
-_MO2_VERSION = "1.0.6"
+_PUBLIC_SEMVER = "1.0.7"
+_MO2_VERSION = "1.0.7"
 # MO2 creates a mod's folder after the installer starts; allow for clock rounding.
 _CREATED_SLACK_SECONDS = 120
 # A new-patch check waits for MO2 to list the new mod and its plugins; it gives up after this.
@@ -1384,22 +1384,27 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         ]
 
     def _early_language(self) -> None:
-        """Before init(): a portable instance keeps its ModOrganizer.ini beside MO2, two folders above this one."""
+        """Before init() there is no organizer: the finder gets the folder two above this one as the base folder, no profile.
+        Order: MO2's dataPath ini, portable.txt's ini, the base folder's ini, CurrentInstance's, the ini beside the exe;
+        none found: the system's UI language."""
 
         try:
             if self._organizer is None:
-                folder = Path(__file__).resolve().parents[2]
-                if (folder / "portable.txt").is_file():
-                    i18n.apply_mo2_language(folder, _system_languages())
+                i18n.apply_mo2_language(Path(__file__).resolve().parents[2], _system_languages())
         except Exception:
             i18n.set_language("en")
 
     def _read_language(self) -> None:
-        """Follow MO2's language (its ``ModOrganizer.ini``; MO2 has no Python API for it). Main thread only: MO2 asks
+        """Follow MO2's language (its ``ModOrganizer.ini``, found the way MO2 finds it: a non-portable instance keeps
+        it under AppData, not in its base folder; MO2 has no Python API for the language). Main thread only: MO2 asks
         for the problem texts from another thread, which only reads the language kept here. English on any failure."""
 
         try:
-            i18n.apply_mo2_language(self._organizer.basePath(), _system_languages())
+            try:
+                profile = self._organizer.profilePath()
+            except Exception:
+                profile = None
+            i18n.apply_mo2_language(self._organizer.basePath(), _system_languages(), profile)
         except Exception as exc:
             i18n.set_language("en")
             print(f"[Modlist Companion] unable to read MO2's language: {exc}", file=sys.stderr)

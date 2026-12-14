@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.7
+
+One fix (both editions).
+
+- The Russian translation now also works on non-portable MO2 instances. The plugin
+  looked for MO2's language setting next to ModOrganizer.exe or in the base folder,
+  but a non-portable instance keeps it in the instance folder under AppData, so the
+  plugin stayed in English. It now finds the setting the way MO2 does. If it can't
+  find MO2's settings file at all, it follows your system language.
+
+The standard edition's native installer is unchanged from 1.0.0 (same build);
+only the Python part changed.
+
 ## 1.0.6
 
 A Russian translation, built in (both editions).

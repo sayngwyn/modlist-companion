@@ -78,15 +78,14 @@ def test_a_bom_or_utf16_ini_is_read_not_mistaken_for_empty(tmp_path):
 
 
 def test_an_unreadable_or_undecodable_ini_gives_english_even_with_a_russian_system(tmp_path):
-    assert i18n.mo2_language_setting(tmp_path) is None                      # no file
-    assert i18n.apply_mo2_language(tmp_path, RUSSIAN_SYSTEM) == "en"
+    assert i18n.mo2_language_setting(tmp_path) is None                      # no file: unknown to this one-folder reader
     for garbage in (b"\xff\xfe\x00", b"\xfe\xff\xd8"):                      # UTF-16 with a BOM stays strict
         folder = _ini_bytes(tmp_path, garbage)
         assert i18n.mo2_language_setting(folder) is None, garbage
         assert i18n.apply_mo2_language(folder, RUSSIAN_SYSTEM) == "en", garbage
     (tmp_path / "ModOrganizer.ini").unlink()
-    (tmp_path / "ModOrganizer.ini").mkdir()                                 # a folder where the file should be
-    assert i18n.apply_mo2_language(tmp_path, RUSSIAN_SYSTEM) == "en"
+    (tmp_path / "ModOrganizer.ini").mkdir()                                 # a folder where the file should be: no file
+    assert i18n.apply_mo2_language(tmp_path, RUSSIAN_SYSTEM) == "ru"        # (v1.0.7: no ini at all follows the system)
 
 
 def test_a_non_utf8_byte_elsewhere_in_the_ini_does_not_hide_the_language(tmp_path):
@@ -99,8 +98,9 @@ def test_a_non_utf8_byte_elsewhere_in_the_ini_does_not_hide_the_language(tmp_pat
     # Bytes that are not text at all, no BOM, and no language key: no value, so the system's language decides.
     folder = _ini_bytes(tmp_path, b"\x80\x81\x82\xfa not text \xc3\x28")
     assert i18n.mo2_language_setting(folder) == ""
-    # The file itself missing or unreadable is still "we don't know": English.
-    assert i18n.apply_mo2_language(tmp_path / "missing", RUSSIAN_SYSTEM) == "en"
+    # No ini at all (v1.0.7): MO2 would have no setting, so the system's language decides.
+    assert i18n.apply_mo2_language(tmp_path / "missing", RUSSIAN_SYSTEM) == "ru"
+    assert i18n.apply_mo2_language(tmp_path / "missing", ENGLISH_SYSTEM) == "en"
 
 
 def test_a_repeated_key_or_section_takes_the_last_value_as_qsettings_does(tmp_path):

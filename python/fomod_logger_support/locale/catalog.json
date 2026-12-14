@@ -1274,7 +1274,7 @@
    "where": [
     "fomod_logger_plugin.py:273 (FomodLoggerPlugin._short_text): _KEY_RUNTIME: tr(\"Modlist Companion encountered a runtime error\"),",
     "fomod_logger_plus_plugin.py:384 (FomodLoggerPlusPlugin._short_text): _KEY_RUNTIME: tr(\"Modlist Companion encountered a runtime error\"),",
-    "fomod_logger_support/plugin_base.py:1475 (CompanionPlugin._short_text): return {1: i18n.tr(\"Modlist Companion encountered a runtime error\")}.get(key, \"\")"
+    "fomod_logger_support/plugin_base.py:1480 (CompanionPlugin._short_text): return {1: i18n.tr(\"Modlist Companion encountered a runtime error\")}.get(key, \"\")"
    ]
   },
   {

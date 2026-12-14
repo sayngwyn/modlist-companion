@@ -108,6 +108,46 @@ def test_tools_menu_opens_one_window_that_follows_changes_and_closes_on_shutdown
     assert len(windows) == 1
 
 
+def test_the_language_is_read_through_the_instance_finder_with_the_base_and_profile_folders(tmp_path, monkeypatch):
+    module, _, _ = _load_plugin_module(monkeypatch, "language_finder_test")
+    from fomod_logger_support import i18n
+
+    seen = []
+    monkeypatch.setattr(i18n, "apply_mo2_language", lambda *args, **kwargs: seen.append((args[0], args[2])) or "en")
+    plugin = module.FomodLoggerPlugin()
+    plugin._organizer = _FakeOrganizer(tmp_path)
+    plugin._organizer.profilePath = lambda: str(tmp_path / "instance" / "profiles" / "Default")
+    plugin._read_language()
+    assert seen == [(str(tmp_path / "instance"), str(tmp_path / "instance" / "profiles" / "Default"))]
+    # A profile path that fails is not fatal.
+    plugin._organizer.profilePath = lambda: (_ for _ in ()).throw(RuntimeError("no profile"))
+    plugin._read_language()
+    assert seen[-1] == (str(tmp_path / "instance"), None)
+
+
+def test_the_early_language_uses_the_finder_and_never_raises(monkeypatch):
+    module, _, _ = _load_plugin_module(monkeypatch, "early_language_test")
+    from fomod_logger_support import i18n
+
+    calls = []
+    monkeypatch.setattr(i18n, "apply_mo2_language", lambda *args, **kwargs: calls.append(args[0]) or "en")
+    plugin = module.FomodLoggerPlugin()
+    plugin._early_language()                                  # no organizer yet: the finder gets the folder above
+    assert calls == [Path(i18n.__file__).resolve().parents[2]]
+    plugin._organizer = object()                              # after init() the organizer path is used instead
+    plugin._early_language()
+    assert len(calls) == 1
+
+    plugin._organizer = None
+
+    def failing(*args, **kwargs):
+        raise RuntimeError("no Qt")
+
+    monkeypatch.setattr(i18n, "apply_mo2_language", failing)
+    plugin._early_language()                                  # must not raise
+    assert i18n.language() == "en"
+
+
 def _forget_shared_plugin_code(monkeypatch) -> None:
     """The part both editions share is imported once, with whatever Qt and mobase were around then: each test
     wants its own copy, bound to its own fakes (the package keeps an attribute for it too, so drop that as well)."""
@@ -528,10 +568,10 @@ def test_final_public_and_mo2_version_identities() -> None:
     header = (ROOT / "src" / "fomodloggerversion.h").read_text(encoding="utf-8")
     installer = (ROOT / "src" / "installerfomod.cpp").read_text(encoding="utf-8")
 
-    # The Python plugin is 1.0.6; the native installer is the unchanged 1.0.0 build
+    # The Python plugin is 1.0.7; the native installer is the unchanged 1.0.0 build
     # (release_identity.json native_version), so the header below stays at 1.0.0.
-    assert '_PUBLIC_SEMVER = "1.0.6"' in plugin
-    assert '_MO2_VERSION = "1.0.6"' in plugin
+    assert '_PUBLIC_SEMVER = "1.0.7"' in plugin
+    assert '_MO2_VERSION = "1.0.7"' in plugin
     assert (
         "mobase.VersionInfo(_MO2_VERSION, mobase.VersionScheme.REGULAR)" in plugin
     )
