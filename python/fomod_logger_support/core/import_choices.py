@@ -35,6 +35,7 @@ from typing import Any
 
 from .choices_file import ChoicesFileError, MAX_FILE_BYTES, parse_choices_file, validate_choices_file
 from .export_choices import now_stamp
+from .words import Trf, Trn, english_trf, english_trn
 
 RECORD_FORMAT = "fomod-companion-imported-choices"
 RECORD_VERSION = 1
@@ -60,31 +61,42 @@ class ImportSummary:
     own: list[str] = field(default_factory=list)
     new: list[str] = field(default_factory=list)
 
-    def message(self) -> str:
+    def message(self, trf: Trf = english_trf, trn: Trn = english_trn) -> str:
+        """What the import did, in the language ``trf``/``trn`` give (English by default)."""
+
         if not self.imported:
-            return "The file has no mods in it, so nothing was imported."
-        lines = [f"Imported choices for {_mods(self.imported)}."]
+            return trf("The file has no mods in it, so nothing was imported.")
+        lines = [trn(self.imported, "Imported choices for {n} mod.", "Imported choices for {n} mods.")]
         if self.own_wins:
-            lines.append(f"{self.own_wins} already {'has' if self.own_wins == 1 else 'have'} your own previous "
-                         "choices. The installer uses yours, and only offers the imported ones if yours match "
-                         "nothing in the installer it is showing (a different version of the mod, say).")
+            lines.append(trn(self.own_wins,
+                             "{n} already has your own previous choices. The installer uses yours, and only offers the "
+                             "imported ones if yours match nothing in the installer it is showing (a different version "
+                             "of the mod, say).",
+                             "{n} already have your own previous choices. The installer uses yours, and only offers "
+                             "the imported ones if yours match nothing in the installer it is showing (a different "
+                             "version of the mod, say)."))
         if self.not_installed:
-            lines.append(f"{self.not_installed} {'is' if self.not_installed == 1 else 'are'} not installed yet; "
-                         "the installer offers their imported choices when you install them.")
+            lines.append(trn(self.not_installed,
+                             "{n} is not installed yet; the installer offers their imported choices when you install "
+                             "them.",
+                             "{n} are not installed yet; the installer offers their imported choices when you install "
+                             "them."))
         if self.replaced:
-            lines.append(f"{_mods(self.replaced)} had imported choices before; those were replaced.")
+            lines.append(trn(self.replaced, "{n} mod had imported choices before; those were replaced.",
+                             "{n} mods had imported choices before; those were replaced."))
         if self.duplicates:
-            lines.append(f"{self.duplicates} repeated {'entry' if self.duplicates == 1 else 'entries'} in the "
-                         "file left out.")
+            lines.append(trn(self.duplicates, "{n} repeated entry in the file left out.",
+                             "{n} repeated entries in the file left out."))
         if self.too_large:
-            lines.append(f"{_mods(self.too_large)} left out: too large to read back.")
+            lines.append(trn(self.too_large, "{n} mod left out: too large to read back.",
+                             "{n} mods left out: too large to read back."))
         if self.ids_dropped:
-            lines.append("The file doesn't say which game it is for, so its Nexus IDs were ignored; its mods are "
-                         "matched by archive file name and mod name only.")
-        lines.append("Importing again adds to what was imported before: a mod that is only in an earlier file "
-                     "stays until you choose Remove imported choices.")
+            lines.append(trf("The file doesn't say which game it is for, so its Nexus IDs were ignored; its mods are "
+                             "matched by archive file name and mod name only."))
+        lines.append(trf("Importing again adds to what was imported before: a mod that is only in an earlier file "
+                         "stays until you choose Remove imported choices."))
         lines.append("")
-        lines.append("In the installer, press Select imported to use them. Nothing is ticked until you do.")
+        lines.append(trf("In the installer, press Select imported to use them. Nothing is ticked until you do."))
         return "\n".join(lines)
 
 

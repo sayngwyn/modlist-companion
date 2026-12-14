@@ -25,6 +25,11 @@ from bisect import bisect_left
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable
 
+from .words import Trf, Trn, english_trf, english_trn
+
+# The window's own date words (Russian dates, say): (moment, style) -> text, or None for the English default here.
+Dates = Callable[[Any, str], "str | None"]
+
 # --- kinds ----------------------------------------------------------------------------------------------------------
 
 MOD_INSTALLED, MOD_UPDATED, MOD_REINSTALLED = "mod_installed", "mod_updated", "mod_reinstalled"
@@ -280,24 +285,25 @@ def plural(count: int, word: str, many: str | None = None) -> str:
     return f"{count:,} {word if count == 1 else many or word + 's'}"
 
 
-def exit_text(code: int | None) -> str:
+def exit_text(code: int | None, trf: Trf = english_trf) -> str:
     if code is None:
         return ""
     if code == 0:
-        return "exited normally"
+        return trf("exited normally")
     shown = f"{code}" if 0 < code < 0x10000 else f"0x{code & 0xFFFFFFFF:08X}"
-    return f"exited with code {shown}"
+    return trf("exited with code {code}", code=shown)
 
 
 _TIME_FORMAT = "%I:%M %p"
 
 
-def clock(moment: datetime) -> str:
-    return moment.strftime(_TIME_FORMAT).lstrip("0")
+def clock(moment: datetime, dates: Dates | None = None) -> str:
+    return (dates(moment, "clock") if dates else None) or moment.strftime(_TIME_FORMAT).lstrip("0")
 
 
-def date_text(moment: datetime, *, year: bool = True) -> str:
-    return moment.strftime("%b %d, %Y" if year else "%b %d").replace(" 0", " ")
+def date_text(moment: datetime, *, year: bool = True, dates: Dates | None = None) -> str:
+    return ((dates(moment, "date" if year else "short") if dates else None)
+            or moment.strftime("%b %d, %Y" if year else "%b %d").replace(" 0", " "))
 
 
 def local(value: str, zone: Callable[[datetime], datetime] | None = None) -> datetime | None:
@@ -310,66 +316,135 @@ def local(value: str, zone: Callable[[datetime], datetime] | None = None) -> dat
     return zone(moment) if zone is not None else moment.astimezone()
 
 
-def run_text(entry: dict[str, Any], zone: Callable[[datetime], datetime] | None = None) -> str:
+def run_text(entry: dict[str, Any], zone: Callable[[datetime], datetime] | None = None, trf: Trf = english_trf,
+             dates: Dates | None = None) -> str:
     """"Skyrim Special Edition ran 8:14 PM–9:02 PM, exited normally" (and what it says when the end was not seen)."""
 
-    name = entry["subject"] or "A program"
+    # The tracker stores "A program" (English) when it cannot name a program; it is worded here, at display.
+    name = trf("A program") if not entry["subject"] or entry["subject"] == UNKNOWN_PROGRAM else entry["subject"]
     start = local(entry["at"], zone)
     stop = local(entry["ended_at"], zone) if entry.get("ended_at") else None
     if start is None:
-        return f"{name} ran"
+        return trf("{program} ran", program=name)
     if stop is None:
-        return f"{name} started {clock(start)}, end not seen (MO2 may have closed first)"
-    span = f"{clock(start)}–{clock(stop)}" if stop.date() == start.date() else (
-        f"{clock(start)}–{date_text(stop, year=stop.year != start.year)}, {clock(stop)}")
-    ending = exit_text(entry.get("exit_code"))
-    return f"{name} ran {span}" + (f", {ending}" if ending else "")
+        return trf("{program} started {time}, end not seen (MO2 may have closed first)", program=name,
+                   time=clock(start, dates))
+    span = f"{clock(start, dates)}–{clock(stop, dates)}" if stop.date() == start.date() else (
+        f"{clock(start, dates)}–{date_text(stop, year=stop.year != start.year, dates=dates)}, {clock(stop, dates)}")
+    ending = exit_text(entry.get("exit_code"), trf)
+    if ending:
+        return trf("{program} ran {span}, {ending}", program=name, span=span, ending=ending)
+    return trf("{program} ran {span}", program=name, span=span)
 
 
-def title(entry: dict[str, Any], zone: Callable[[datetime], datetime] | None = None) -> str:
-    """The one line an entry is listed by."""
+def _one_title(kind: str, name: str, trf: Trf) -> str | None:
+    """The line for one changed mod or plugin, by kind."""
+
+    if kind == MOD_INSTALLED:
+        return trf("Installed {name}", name=name)
+    if kind == MOD_UPDATED:
+        return trf("Updated {name}", name=name)
+    if kind == MOD_REINSTALLED:
+        return trf("Reinstalled {name}", name=name)
+    if kind == MOD_REMOVED:
+        return trf("Removed {name}", name=name)
+    if kind == MOD_RENAMED:
+        return trf("Renamed {name}", name=name)
+    if kind == MOD_ENABLED:
+        return trf("Switched on {name}", name=name)
+    if kind == MOD_DISABLED:
+        return trf("Switched off {name}", name=name)
+    if kind == MOD_MOVED:
+        return trf("Moved {name}", name=name)
+    if kind == PLUGIN_ENABLED:
+        return trf("Plugin switched on: {name}", name=name)
+    if kind == PLUGIN_DISABLED:
+        return trf("Plugin switched off: {name}", name=name)
+    if kind == PLUGIN_MOVED:
+        return trf("Plugin moved: {name}", name=name)
+    return None
+
+
+def _many_title(kind: str, count: int, trn: Trn) -> str | None:
+    """The line for a group of changes of one kind ("12 mods installed")."""
+
+    if kind == MOD_INSTALLED:
+        return trn(count, "{n:,} mod installed", "{n:,} mods installed")
+    if kind == MOD_UPDATED:
+        return trn(count, "{n:,} mod updated", "{n:,} mods updated")
+    if kind == MOD_REINSTALLED:
+        return trn(count, "{n:,} mod reinstalled", "{n:,} mods reinstalled")
+    if kind == MOD_REMOVED:
+        return trn(count, "{n:,} mod removed", "{n:,} mods removed")
+    if kind == MOD_RENAMED:
+        return trn(count, "{n:,} mod renamed", "{n:,} mods renamed")
+    if kind == MOD_ENABLED:
+        return trn(count, "{n:,} mod switched on", "{n:,} mods switched on")
+    if kind == MOD_DISABLED:
+        return trn(count, "{n:,} mod switched off", "{n:,} mods switched off")
+    if kind == MOD_MOVED:
+        return trn(count, "{n:,} mod moved", "{n:,} mods moved")
+    if kind == PLUGIN_ENABLED:
+        return trn(count, "{n:,} plugin switched on", "{n:,} plugins switched on")
+    if kind == PLUGIN_DISABLED:
+        return trn(count, "{n:,} plugin switched off", "{n:,} plugins switched off")
+    if kind == PLUGIN_MOVED:
+        return trn(count, "{n:,} plugin moved", "{n:,} plugins moved")
+    return None
+
+
+def title(entry: dict[str, Any], zone: Callable[[datetime], datetime] | None = None, trf: Trf = english_trf,
+          trn: Trn = english_trn, dates: Dates | None = None) -> str:
+    """The one line an entry is listed by (English unless the caller hands in its translator: exports stay English)."""
 
     kind, count, items = entry["kind"], entry["count"], entry.get("items") or []
     one = items[0]["name"] if count == 1 and items else ""
     if kind == PROGRAM_RUN:
-        return run_text(entry, zone)
+        return run_text(entry, zone, trf, dates)
     if kind == PROFILE_SWITCHED:
-        return f"Switched to profile {entry['subject']}"
+        return trf("Switched to profile {profile}", profile=entry["subject"])
     if kind == MOD_RENAMED and count == 1 and items:
-        return f"Renamed {items[0].get('before', '')} to {one}"
-    words = {
-        MOD_INSTALLED: ("Installed {}", "mod installed", "mods installed"),
-        MOD_UPDATED: ("Updated {}", "mod updated", "mods updated"),
-        MOD_REINSTALLED: ("Reinstalled {}", "mod reinstalled", "mods reinstalled"),
-        MOD_REMOVED: ("Removed {}", "mod removed", "mods removed"),
-        MOD_RENAMED: ("Renamed {}", "mod renamed", "mods renamed"),
-        MOD_ENABLED: ("Switched on {}", "mod switched on", "mods switched on"),
-        MOD_DISABLED: ("Switched off {}", "mod switched off", "mods switched off"),
-        MOD_MOVED: ("Moved {}", "mod moved", "mods moved"),
-        PLUGIN_ENABLED: ("Plugin switched on: {}", "plugin switched on", "plugins switched on"),
-        PLUGIN_DISABLED: ("Plugin switched off: {}", "plugin switched off", "plugins switched off"),
-        PLUGIN_MOVED: ("Plugin moved: {}", "plugin moved", "plugins moved"),
-    }.get(kind)
-    if words is None:
-        return kind
+        return trf("Renamed {before} to {after}", before=items[0].get("before", ""), after=one)
     if count == 1 and one:
-        return words[0].format(one)
-    return f"{count:,} {words[1] if count == 1 else words[2]}"
+        found = _one_title(kind, one, trf)
+    else:
+        found = _many_title(kind, count, trn)
+    return kind if found is None else found
 
 
-def item_detail(kind: str, item: dict[str, Any]) -> str:
+# What a mod's version or archive is shown as when it has none (stored this way in the history).
+NO_VERSION, NO_ARCHIVE = "(no version)", "(no archive)"
+UNKNOWN_PROGRAM = "A program"       # what is stored as a run's subject when its program has no name
+
+
+def shown_value(value: Any, trf: Trf = english_trf) -> str:
+    """A stored before/after value for the screen: the stored "(no version)" and "(no archive)" in the caller's
+    language, anything else as it is."""
+
+    if value == NO_VERSION:
+        return trf("(no version)")
+    if value == NO_ARCHIVE:
+        return trf("(no archive)")
+    return str(value)
+
+
+def item_detail(kind: str, item: dict[str, Any], trf: Trf = english_trf) -> str:
     """What one item changed from and to ("priority 5 → 50", "1.0 → 1.1"), or nothing."""
 
     if "before" not in item and "after" not in item:
         return ""
     before, after = item.get("before"), item.get("after")
-    if kind in (MOD_MOVED, PLUGIN_MOVED):
-        return f"{'priority ' if kind == MOD_MOVED else 'position '}{before} → {after}"
+    if kind == MOD_MOVED:
+        return trf("priority {before} → {after}", before=before, after=after)
+    if kind == PLUGIN_MOVED:
+        return trf("position {before} → {after}", before=before, after=after)
     if kind == MOD_RENAMED:
-        return f"was {before}"
+        return trf("was {name}", "a renamed mod", name=before)
     if before in (None, "") and after in (None, ""):
         return ""
-    return f"{before or '(none)'} → {after or '(none)'}"
+    none = trf("(none)")
+    return (f"{shown_value(before, trf) if before else none} → "
+            f"{shown_value(after, trf) if after else none}")
 
 
 # Why a change was found rather than seen: the code stored in an entry's ``offline`` column (0: seen as it happened).
@@ -386,30 +461,54 @@ FOUND_EXPLAIN = {
 }
 
 
-def detail(entry: dict[str, Any]) -> str:
+def found_note(code: int, trf: Trf = english_trf) -> str:
+    """FOUND_NOTES[code] in the caller's language."""
+
+    if code == FOUND_PROFILE:
+        return trf("found when this profile was opened")
+    if code == FOUND_RESTART:
+        return trf("found when Companion was switched on")
+    return trf("found at MO2 start")
+
+
+def found_explain(code: int, trf: Trf = english_trf) -> str:
+    """FOUND_EXPLAIN[code] in the caller's language."""
+
+    if code == FOUND_PROFILE:
+        return trf("Found when this profile was opened: it changed while the profile wasn't in use (or Companion "
+                   "wasn't watching), so the time is when it was noticed.")
+    if code == FOUND_RESTART:
+        return trf("Found when Companion was switched on again: it changed while Companion wasn't watching, so the "
+                   "time is when it was noticed.")
+    return trf("Found when MO2 started: this changed while Companion wasn't watching, so the time is when it was "
+               "noticed.")
+
+
+def detail(entry: dict[str, Any], trf: Trf = english_trf) -> str:
     """The short text beside an entry's line: what changed for a single item, and that it was found when MO2 started
     (it changed while Companion wasn't watching, so its time is when it was noticed)."""
 
     items = entry.get("items") or []
     parts = []
     if entry["kind"] != PROGRAM_RUN and entry["count"] == 1 and items:
-        parts.append(item_detail(entry["kind"], items[0]))
+        parts.append(item_detail(entry["kind"], items[0], trf))
         version = (entry.get("detail") or {}).get("version")
         if version and entry["kind"] in (MOD_INSTALLED, MOD_REINSTALLED):
-            parts.append(f"version {version}")
+            parts.append(trf("version {version}", version=version))
     if entry.get("offline"):
-        parts.append(FOUND_NOTES.get(int(entry.get("found") or FOUND_START), OFFLINE_NOTE))
+        code = int(entry.get("found") or FOUND_START)
+        parts.append(found_note(code, trf) if code in FOUND_NOTES else trf("found at MO2 start"))
     return " · ".join(part for part in parts if part)
 
 
 # --- days and export ---------------------------------------------------------------------------------------------------
 
-def day_label(day: date, today: date) -> str:
+def day_label(day: date, today: date, trf: Trf = english_trf, dates: Dates | None = None) -> str:
     if day == today:
-        return "Today"
+        return trf("Today")
     if day == today - timedelta(days=1):
-        return "Yesterday"
-    return day.strftime("%A, %b %d, %Y").replace(" 0", " ")
+        return trf("Yesterday")
+    return (dates(day, "day") if dates else None) or day.strftime("%A, %b %d, %Y").replace(" 0", " ")
 
 
 def by_day(entries: list[dict[str, Any]], zone: Callable[[datetime], datetime] | None = None) -> list[tuple[date, list[dict[str, Any]]]]:

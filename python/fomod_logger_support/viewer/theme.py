@@ -15,6 +15,8 @@ from typing import Callable, Iterable
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFontDatabase, QImage, QPalette, QPixmap
 
+from ..i18n import N_, tr_known
+
 
 @dataclass(frozen=True)
 class Tokens:
@@ -46,7 +48,16 @@ class Tokens:
 MODES = ("sayngwyn", "light", "dark", "auto")   # the menu's order (the sayngwyn-mod-style skill's theme labels)
 DEFAULT_MODE = "sayngwyn"   # what anyone with no saved choice sees
 # Plain words: symbol glyphs are missing from some of the fonts MO2 themes use. No "&": a menu would read it as a shortcut key.
-MODE_LABELS = {"sayngwyn": "sayngwyn", "auto": "Match MO2", "light": "Light", "dark": "Dark"}
+MODE_LABELS = {"sayngwyn": "sayngwyn", "auto": N_("Match MO2"), "light": N_("Light", "a theme"),
+               "dark": N_("Dark", "a theme")}
+
+
+def mode_label(mode: str) -> str:
+    """A theme's name in the user's language ("sayngwyn" is the brand and stays as it is)."""
+
+    if mode == "sayngwyn":
+        return MODE_LABELS[mode]
+    return tr_known(MODE_LABELS[mode], "a theme" if mode in ("light", "dark") else "")
 
 # Fixed palettes for when the user picks light or dark in the window itself.
 _FIXED = {

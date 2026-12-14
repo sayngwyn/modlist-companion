@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.6
+
+A Russian translation, built in (both editions).
+
+- When MO2's language is Russian (MO2 Settings, General, Language), the plugin's
+  windows, buttons, notices and messages now appear in Russian. Every other language
+  stays English, and English users see nothing different. The standard edition's native
+  installer window, the log lines, exported files and mod names stay English. This is
+  the first version of the translation. Claude wrote it and it was checked by translating
+  it back to English, but no native speaker has reviewed it yet, so corrections from
+  Russian players are welcome.
+- The "Scan existing mods..." window now grows to fit its text, so nothing is cut off.
+
+The standard edition's native installer is unchanged from 1.0.0 (same build);
+only the Python part changed.
+
 ## 1.0.5
 
 Two fixes (both editions).

@@ -459,7 +459,7 @@ def test_a_plain_mods_plugin_that_is_on_without_a_master_is_a_missing_master_car
     [item] = result["missed"]
     assert (item["state"], item["kind"], item["label"], item["mod_name"]) == ("missing-masters", "plain", "Lantern.esp", "Lantern")
     assert item["option_id"] == "" and item["event_id"] == event["event_id"]
-    assert item["disabled"] == [{"plugin": "Lantern.esp", "where": "switched on", "on": True, "missing": ["Needed.esm"]}]
+    assert item["disabled"] == [{"plugin": "Lantern.esp", "where": "switched on", "where_kind": "on", "on": True, "missing": ["Needed.esm"]}]
     assert result["events_without_evidence"] == 0                      # a plain record is not "logged before patch checking"
     # The master is there, or the plugin is off, or it is another instance: nothing to say.
     assert find_missed_patches([event], _order("Lantern.esp", "Needed.esm"), [])["missed"] == []

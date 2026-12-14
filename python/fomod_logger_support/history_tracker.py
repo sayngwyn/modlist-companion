@@ -45,7 +45,7 @@ def program_name(path: str) -> str:
 
     stem = ntpath.basename(str(path).replace("/", "\\"))
     stem = stem[:-4] if stem.lower().endswith(".exe") else stem
-    return _PROGRAMS.get(stem.lower(), stem or "A program")
+    return _PROGRAMS.get(stem.lower(), stem or history.UNKNOWN_PROGRAM)
 
 
 def _path_key(path: str) -> str:

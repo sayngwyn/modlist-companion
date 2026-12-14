@@ -24,6 +24,7 @@ _DLL_DIRECTORY = (
 )
 
 from fomod_logger_support import plugin_base as _base  # noqa: E402
+from fomod_logger_support.i18n import N_, tr, trf  # noqa: E402
 from fomod_logger_support.core.identity import stable_instance_id  # noqa: E402
 from fomod_logger_support.core.migration import load_legacy_file  # noqa: E402
 from fomod_logger_support.core.storage import EventStore  # noqa: E402
@@ -46,8 +47,8 @@ _KEY_FOMOD_PLUS, _KEY_OTHER_EDITION, _KEY_PLAIN = 9, 10, 13
 class FomodLoggerPlugin(CompanionPlugin):
     PLUGIN_NAME = "FOMOD Logger"
     DISPLAY_NAME = "Modlist Companion"
-    DESCRIPTION = ("Remembers the FOMOD choices you made, records every mod, and keeps a history of what changed in "
-                   "your list.")
+    DESCRIPTION = N_("Remembers the FOMOD choices you made, records every mod, and keeps a history of what changed "
+                     "in your list.")
     DATA_FOLDER = "fomod_logger"
 
     def __init__(self) -> None:
@@ -89,10 +90,9 @@ class FomodLoggerPlugin(CompanionPlugin):
             previous_error = self._import_error
             if errors:
                 first = errors[0]
-                self._import_error = (
-                    f"{len(errors)} installation event file(s) could not be imported; "
-                    f"{first['path']}: {first['error']}"
-                )
+                self._import_error = trf(
+                    "{count} installation event file(s) could not be imported; {path}: {error}",
+                    count=len(errors), path=first["path"], error=first["error"])
             else:
                 self._import_error = ""
             self._ingest_error = ""
@@ -134,19 +134,18 @@ class FomodLoggerPlugin(CompanionPlugin):
         if not original.exists() and not custom.exists():
             self._legacy_error = ""
             return
-        steps = ["Close Mod Organizer, then in its plugins folder:"]
+        steps = [tr("Close Mod Organizer, then in its plugins folder:")]
         if original.exists():
-            steps.append("rename installer_fomod_original.dll to installer_fomod.dll, "
-                         "replacing the file there (this restores MO2's own FOMOD installer);")
+            steps.append(tr("rename installer_fomod_original.dll to installer_fomod.dll, "
+                            "replacing the file there (this restores MO2's own FOMOD installer);"))
         else:
-            steps.append("restore installer_fomod.dll from your Mod Organizer download "
-                         "(1.x replaced it and its backup is missing);")
+            steps.append(tr("restore installer_fomod.dll from your Mod Organizer download "
+                            "(1.x replaced it and its backup is missing);"))
         if custom.exists():
-            steps.append("delete installer_fomod_logger.dll.")
-        self._legacy_error = (
-            "Files from FOMOD Logger 1.x are still in Mod Organizer's plugins folder "
-            f"({plugins}). " + " ".join(steps)
-        )
+            steps.append(tr("delete installer_fomod_logger.dll."))
+        self._legacy_error = trf(
+            "Files from FOMOD Logger 1.x are still in Mod Organizer's plugins folder ({folder}). {steps}",
+            folder=plugins, steps=" ".join(steps))
 
     def _refresh_provider_health(self) -> None:
         try:
@@ -155,8 +154,8 @@ class FomodLoggerPlugin(CompanionPlugin):
             self._provider_error = f"Unable to verify the native capture provider: {exc}"
             return
         self._provider_error = (
-            "The Modlist Companion native capture provider is disabled or unavailable. "
-            "Installations cannot be logged until it is enabled."
+            tr("The Modlist Companion native capture provider is disabled or unavailable. "
+               "Installations cannot be logged until it is enabled.")
             if not enabled
             else ""
         )
@@ -240,17 +239,17 @@ class FomodLoggerPlugin(CompanionPlugin):
         except Exception:
             plus = False
         self._fomod_plus_error = (
-            "FOMOD Plus is enabled in Mod Organizer. It takes every FOMOD install before this edition's installer "
-            "is offered one, so this edition of Modlist Companion records nothing new. Use the Modlist Companion (for "
-            "FOMOD Plus) edition instead of this one, or disable FOMOD Plus." if plus else "")
+            tr("FOMOD Plus is enabled in Mod Organizer. It takes every FOMOD install before this edition's installer "
+               "is offered one, so this edition of Modlist Companion records nothing new. Use the Modlist Companion "
+               "(for FOMOD Plus) edition instead of this one, or disable FOMOD Plus.") if plus else "")
         try:
             other = bool(self._organizer.isPluginEnabled(_PLUS_EDITION_NAME))
         except Exception:
             other = False
         self._other_edition_error = (
-            "Both editions of Modlist Companion are enabled: this one (with its own installer) and Modlist Companion "
-            "(for FOMOD Plus). Keep one and disable the other in Mod Organizer's plugin settings; the FOMOD Plus "
-            "edition is the one to keep when you use FOMOD Plus." if other else "")
+            tr("Both editions of Modlist Companion are enabled: this one (with its own installer) and Modlist "
+               "Companion (for FOMOD Plus). Keep one and disable the other in Mod Organizer's plugin settings; the "
+               "FOMOD Plus edition is the one to keep when you use FOMOD Plus.") if other else "")
 
     # ---------- MO2's problem list ----------
 
@@ -269,18 +268,19 @@ class FomodLoggerPlugin(CompanionPlugin):
         return problems
 
     def _short_text(self, key: int) -> str:
+        # MO2 asks from its other thread: ``tr`` only reads the language cached on the main thread.
         return {
-            _KEY_RUNTIME: "Modlist Companion encountered a runtime error",
-            _KEY_PROVIDER: "Modlist Companion cannot capture installations",
-            _KEY_IMPORT: "Modlist Companion could not import installation events",
-            _KEY_MIGRATION: "Modlist Companion could not migrate legacy data",
-            _KEY_INGEST: "Modlist Companion could not index installation events",
-            _KEY_STATE: "Modlist Companion could not update installed-mod state",
-            _KEY_WINDOW: "Modlist Companion window could not read its data",
-            _KEY_LEGACY: "FOMOD Logger 1.x files need cleaning up",
-            _KEY_FOMOD_PLUS: "FOMOD Plus is installed, so Modlist Companion records nothing new",
-            _KEY_OTHER_EDITION: "Two editions of Modlist Companion are enabled; keep one",
-            _KEY_PLAIN: "Modlist Companion could not record some mods",
+            _KEY_RUNTIME: tr("Modlist Companion encountered a runtime error"),
+            _KEY_PROVIDER: tr("Modlist Companion cannot capture installations"),
+            _KEY_IMPORT: tr("Modlist Companion could not import installation events"),
+            _KEY_MIGRATION: tr("Modlist Companion could not migrate legacy data"),
+            _KEY_INGEST: tr("Modlist Companion could not index installation events"),
+            _KEY_STATE: tr("Modlist Companion could not update installed-mod state"),
+            _KEY_WINDOW: tr("Modlist Companion window could not read its data"),
+            _KEY_LEGACY: tr("FOMOD Logger 1.x files need cleaning up"),
+            _KEY_FOMOD_PLUS: tr("FOMOD Plus is installed, so Modlist Companion records nothing new"),
+            _KEY_OTHER_EDITION: tr("Two editions of Modlist Companion are enabled; keep one"),
+            _KEY_PLAIN: tr("Modlist Companion could not record some mods"),
         }.get(key, "")
 
     def _full_text(self, key: int) -> str:

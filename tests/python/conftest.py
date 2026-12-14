@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import os
 from copy import deepcopy
+
+# The suite asserts English text: whatever MO2 instance a test's fake organizer points at, the plugin reads English
+# (the translation layer's own tests clear this where they read MO2's setting).
+os.environ["MODLIST_COMPANION_LANGUAGE"] = "en"
 
 import pytest
 

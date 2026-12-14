@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-from .missed_patches import find_missed_patches
+from .missed_patches import find_missed_patches, item_label
+from .words import Trf, english_trf
 
 # Only a patch that would apply now (or once the mod it is made for is switched on) is worth an alert.
 # A patch that is installed but switched off, or a plugin that can't load, is not a new skipped patch.
@@ -24,11 +25,13 @@ def _fold(value: str) -> str:
     return value.casefold()
 
 
-def join_names(names: Iterable[str]) -> str:
-    """"A", "A and B", "A, B and C": mod names in one phrase."""
+def join_names(names: Iterable[str], trf: Trf = english_trf) -> str:
+    """"A", "A and B", "A, B and C": mod names in one phrase (in the language ``trf`` gives; English by default)."""
 
     names = sorted(set(names), key=_fold)
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
+    if len(names) < 2:
+        return names[0] if names else ""
+    return trf("{names} and {last}", "a list of names", names=", ".join(names[:-1]), last=names[-1])
 
 
 def item_key(item: dict[str, Any]) -> tuple[str, str]:
@@ -193,36 +196,45 @@ def group_by_mod(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(groups.values(), key=lambda group: (group["created_at"], group["mod_keys"]))
 
 
-def describe_item(item: dict[str, Any], mod_name: str) -> str:
+def describe_item(item: dict[str, Any], mod_name: str, trf: Trf = english_trf) -> str:
     """"Grass Patches › Compatibility › Village patch: patch for Village; you skipped it when you
-    installed Grass Patches"."""
+    installed Grass Patches" (in the language ``trf`` gives; English by default)."""
 
-    where = " › ".join(part for part in (item["mod_name"], item.get("step_name"), item["label"]) if part)
+    where = " › ".join(part for part in (item["mod_name"], item.get("step_name"), item_label(item, trf)) if part)
+    installer = item["mod_name"]
     if item.get("automatic"):
-        why = f"it wasn't added when you installed {item['mod_name']}"
-    elif not item.get("available", True):
-        why = f"it wasn't available when you installed {item['mod_name']}"
-    else:
-        why = f"you skipped it when you installed {item['mod_name']}"
-    return f"{where}: patch for {mod_name}; {why}"
+        return trf("{where}: patch for {mod}; it wasn't added when you installed {installer}",
+                   where=where, mod=mod_name, installer=installer)
+    if not item.get("available", True):
+        return trf("{where}: patch for {mod}; it wasn't available when you installed {installer}",
+                   where=where, mod=mod_name, installer=installer)
+    return trf("{where}: patch for {mod}; you skipped it when you installed {installer}",
+               where=where, mod=mod_name, installer=installer)
 
 
-def describe_group(group: dict[str, Any]) -> tuple[str, list[str], list[str]]:
-    """(short description, one line per patch, closing advice) for the MO2 problem list."""
+def describe_group(group: dict[str, Any], trf: Trf = english_trf) -> tuple[str, list[str], list[str]]:
+    """(short description, one line per patch, closing advice) for the MO2 problem list, in the language ``trf``
+    gives (English by default)."""
 
-    mod_name = group["mod_name"]
+    mod_name = join_names(group["mods"], trf) if group.get("mods") else group["mod_name"]
     seen: set[tuple[str, str]] = set()
     items = []
     for row in group["rows"]:
         if item_key(row["item"]) not in seen:   # a patch for two of the mods is listed once
             seen.add(item_key(row["item"]))
             items.append(row["item"])
-    lines = [describe_item(item, mod_name) for item in items]
+    lines = [describe_item(item, mod_name, trf) for item in items]
     advice = []
     if any(item["state"] == "needs-disabled" for item in items):
-        advice.append(f"{mod_name} {'is' if len(group['mods']) == 1 else 'are'} still disabled in MO2: enable "
-                      f"{'it' if len(group['mods']) == 1 else 'them'} first.")
+        advice.append(trf("{mods} is still disabled in MO2: enable it first.", mods=mod_name)
+                      if len(group["mods"]) == 1 else
+                      trf("{mods} are still disabled in MO2: enable them first.", mods=mod_name))
     installers = sorted({item["mod_name"] for item in items}, key=_fold)
-    advice.append(f"Reinstall {' and '.join(installers) if len(installers) < 3 else 'those mods'} "
-                  "and pick the patch to add it.")
-    return f"New patches available for {mod_name}", lines, advice
+    if len(installers) == 1:
+        advice.append(trf("Reinstall {mod} and pick the patch to add it.", mod=installers[0]))
+    elif len(installers) == 2:
+        advice.append(trf("Reinstall {first} and {second} and pick the patch to add it.",
+                          first=installers[0], second=installers[1]))
+    else:
+        advice.append(trf("Reinstall those mods and pick the patch to add it."))
+    return trf("New patches available for {mods}", mods=mod_name), lines, advice

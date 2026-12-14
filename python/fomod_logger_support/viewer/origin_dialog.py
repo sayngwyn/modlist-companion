@@ -14,6 +14,8 @@ from PyQt6.QtWidgets import (
     QDialog, QDialogButtonBox, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ..core.file_origin import describe, detail, note_text
+from ..i18n import language, tr, trf, trn
 from .text_menu import use_themed_menu
 
 _DELAY_MS = 150
@@ -35,18 +37,18 @@ class FileOriginDialog(QDialog):
     def __init__(self, parent: QWidget, lookup: Callable[[str], dict[str, Any]],
                  show: Callable[[str, str], bool] | None = None, query: str = ""):
         super().__init__(parent)
-        self.setWindowTitle("Which option installed…?")
+        self.setWindowTitle(tr("Which option installed…?"))
         self.setObjectName("fileOriginDialog")
         self._lookup = lookup
         self._show = show
         self.matches: list[dict[str, Any]] = []
         layout = QVBoxLayout(self)
-        layout.addWidget(_label("A file path or a plugin name, as MO2 shows it or as you find it in the mod's "
-                                "folder. Folder names work too."))
+        layout.addWidget(_label(tr("A file path or a plugin name, as MO2 shows it or as you find it in the mod's "
+                                   "folder. Folder names work too.")))
         self.edit = QLineEdit()
         use_themed_menu(self.edit)
         self.edit.setObjectName("originQuery")
-        self.edit.setPlaceholderText("e.g. Textures\\Landscape\\Mountains\\Peak.dds, or Majestic Mountains.esp")
+        self.edit.setPlaceholderText(tr("e.g. Textures\\Landscape\\Mountains\\Peak.dds, or Majestic Mountains.esp"))
         self.edit.setClearButtonEnabled(True)
         layout.addWidget(self.edit)
         self.message = _label("", "originMessage")
@@ -61,7 +63,10 @@ class FileOriginDialog(QDialog):
         self.notes = _label("", "hint")
         layout.addWidget(self.notes)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        buttons.button(QDialogButtonBox.StandardButton.Close).setObjectName("tool")
+        close = buttons.button(QDialogButtonBox.StandardButton.Close)
+        close.setObjectName("tool")
+        if language() != "en":      # our words in Russian; in English the text stays Qt's own (which Qt translates for
+            close.setText(tr("Close", "a button"))     # other languages when MO2 loads its translations)
         buttons.rejected.connect(self.close)
         layout.addWidget(buttons)
         self.resize(640, 460)
@@ -88,41 +93,40 @@ class FileOriginDialog(QDialog):
         self.results.clear()
         self.matches = []
         if not query:
-            self.message.setText("Nothing typed yet.")
+            self.message.setText(tr("Nothing typed yet."))
             self.notes.setText("")
             return
         try:
             answer = self._lookup(query)
         except Exception as error:  # shown here; the window must not break because of the dialog
-            self.message.setText(f"Couldn't look that up ({type(error).__name__}: {error}).")
+            self.message.setText(trf("Couldn't look that up ({error}).", error=f"{type(error).__name__}: {error}"))
             self.notes.setText("")
             return
         self.matches = answer["matches"]
         shown = answer["path"] or query
         if not self.matches:
-            self.message.setText(f"Not from a logged installer: no installer you ran through Modlist Companion "
-                                 f"installs {shown}, and no mod it has recorded has it.")
+            self.message.setText(trf("Not from a logged installer: no installer you ran through Modlist Companion "
+                                     "installs {path}, and no mod it has recorded has it.", path=shown))
         else:
             count = len(self.matches)
             plain = sum(1 for match in self.matches if match.get("plain"))
             if plain == 0:
-                self.message.setText(f"{count} installer option{'s' if count != 1 else ''} install"
-                                     f"{'s' if count == 1 else ''} {shown}:")
+                self.message.setText(trn(count, "{n} installer option installs {path}:",
+                                         "{n} installer options install {path}:", path=shown))
             else:
                 options = count - plain
                 parts = []
                 if options:
-                    parts.append(f"{options} installer option{'s' if options != 1 else ''} "
-                                 f"install{'s' if options == 1 else ''} it")
-                parts.append(f"{plain} mod{'s' if plain != 1 else ''} not installed through an installer "
-                             f"{'has' if plain == 1 else 'have'} it")
-                self.message.setText(f"{shown}: " + ", ".join(parts) + ":")
+                    parts.append(trn(options, "{n} installer option installs it", "{n} installer options install it"))
+                parts.append(trn(plain, "{n} mod not installed through an installer has it",
+                                 "{n} mods not installed through an installer have it"))
+                self.message.setText(f"{shown}: " + tr(", ", "between the parts of a list").join(parts) + ":")
         for match in self.matches:
-            item = QListWidgetItem(f"{match['text']}\n{match['detail']}")
+            item = QListWidgetItem(f"{describe(match, trf)}\n{detail(match, trf)}")
             item.setData(_ROLE, (match["event_id"], match["option_id"]))
-            item.setToolTip("Double-click to show it in the list")
+            item.setToolTip(tr("Double-click to show it in the list"))
             self.results.addItem(item)
-        self.notes.setText("\n".join(answer["notes"]))
+        self.notes.setText("\n".join(note_text(note, trf, trn) for note in answer["note_items"]))
 
     def results_text(self) -> list[str]:
         """The answers as shown: one string per option."""
@@ -132,4 +136,4 @@ class FileOriginDialog(QDialog):
     def _double_clicked(self, item: QListWidgetItem) -> None:
         data = item.data(_ROLE)
         if data and self._show is not None and not self._show(*data):
-            self.notes.setText("That install isn't in the list on screen right now (check the filters).")
+            self.notes.setText(tr("That install isn't in the list on screen right now (check the filters)."))

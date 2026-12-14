@@ -412,6 +412,8 @@ def test_standalone_binary_archive_has_release_contract_and_no_plus_adapter() ->
             "plugins/fomod_logger.dll",
             "plugins/fomod_logger.py",
             "plugins/fomod_logger_support/viewer/window.py",
+            "plugins/fomod_logger_support/i18n.py",
+            "plugins/fomod_logger_support/locale/ru.json",
             "fomod_logger-manifest.json",
         }
         assert required <= names
@@ -800,10 +802,10 @@ def test_release_identity_representations_and_canonical_filenames(tmp_path) -> N
 
     assert identity["public_semver"] == release.PACKAGE_VERSION
     assert identity["pep440"] == pyproject["project"]["version"]
-    assert identity["mo2_version"] == identity["public_semver"] == "1.0.5"
-    assert release.BINARY_ARCHIVE_NAME == "modlist-companion-1.0.5.zip"
+    assert identity["mo2_version"] == identity["public_semver"] == "1.0.6"
+    assert release.BINARY_ARCHIVE_NAME == "modlist-companion-1.0.6.zip"
     assert release.SOURCE_ARCHIVE_NAME == (
-        "modlist-companion-1.0.5-source.zip"
+        "modlist-companion-1.0.6-source.zip"
     )
     cache = presets["configurePresets"][0]["cacheVariables"]
     assert cache["FOMOD_LOGGER_RELEASE_BUILD"] is True
@@ -1467,7 +1469,7 @@ def test_the_plus_package_has_the_plus_plugin_and_the_shared_support_and_no_nati
     assert files["plugins/fomod_logger_plus.py"] == (ROOT / "python" / "fomod_logger_plus_plugin.py").read_bytes()
     for needed in ("plugin_base.py", "plus/jobs.py", "executor.py", "plus/record.py", "scan.py",
                    "plus/state.py", "archive/rebuild.py", "archive/sevenzip.py", "core/storage.py",
-                   "viewer/window.py", "viewer/scan_dialog.py"):
+                   "viewer/window.py", "viewer/scan_dialog.py", "i18n.py", "locale/ru.json"):
         assert f"plugins/fomod_logger_support/{needed}" in files, needed
     assert files["plugins/fomod_logger_support/native/sqlite3.dll"] == sqlite
     # Nothing of the full edition's native installer or its entry file.
@@ -1494,7 +1496,7 @@ def test_the_plus_archives_name_their_contents_and_their_source():
     source_zip = plus.build_plus_source_archive_bytes(sources, commit="e" * 40)
     binary_zip = plus.build_plus_binary_archive_bytes(files, commit="e" * 40, source_filename=plus.SOURCE_ARCHIVE_NAME,
                                                       source_sha256=plus.common.sha256(source_zip))
-    assert plus.BINARY_ARCHIVE_NAME == "modlist-companion-plus-1.0.5.zip"
+    assert plus.BINARY_ARCHIVE_NAME == "modlist-companion-plus-1.0.6.zip"
     with zipfile.ZipFile(io.BytesIO(binary_zip)) as archive:
         manifest = json.loads(archive.read("fomod_logger_plus-manifest.json"))
         assert manifest["product"] == "Modlist Companion (for FOMOD Plus)" and manifest["repository_commit"] == "e" * 40

@@ -98,7 +98,8 @@ def test_a_mod_that_is_still_switched_off_raises_the_switched_off_state():
     after = order(mods=(), disabled={"Village.esp": "Village"}, disabled_mods=("Village",))
     [item] = alerts_for(event, after, "Village", ["Village.esp"])
     assert item["state"] == "needs-disabled"
-    assert item["disabled"] == [{"plugin": "Village.esp", "where": "its mod “Village” is disabled"}]
+    assert item["disabled"] == [{"plugin": "Village.esp", "where": "its mod “Village” is disabled",
+                                 "where_kind": "mod_disabled", "where_mod": "Village"}]
     [group] = patch_alerts.group_by_mod([{
         "instance_id": INSTANCE, "mod_key": "village", "mod_name": "Village", "created_at": "2026-10-21T10:00:00",
         "event_id": GRASS_ID, "option_id": VILLAGE_OPTION, "item": item}])

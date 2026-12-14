@@ -18,7 +18,7 @@ from typing import Any
 
 from . import history, history_store, plain_record, reviews
 from .cross_patches import analyze_cross_patches
-from .file_origin import FileIndex, OriginCache, looks_like_path, plain_matches, plain_path
+from .file_origin import FileIndex, OriginCache, looks_like_path, note_text, plain_matches, plain_path
 
 
 class EventValidationError(ValueError):
@@ -1025,19 +1025,15 @@ class EventStore:
                                    match.get("plain", False), match["path"].casefold()))
             if many:
                 names = sorted({plain_events[event_id]["mod"]["name"] for event_id in many}, key=str.casefold)
-                answer["notes"].append(
-                    f"{', '.join(names[:4])}{f' and {len(names) - 4} more' if len(names) > 4 else ''} "
-                    f"{'has' if len(names) == 1 else 'have'} more than {_PLAIN_FILES_PER_MOD} files with that name: "
-                    f"only the first {_PLAIN_FILES_PER_MOD} of each are listed.")
+                answer["note_items"].append({"kind": "plain_many", "names": names, "limit": _PLAIN_FILES_PER_MOD})
         cut = sorted({event["mod"]["name"] for event in plain_events.values()
                       if event["plain"].get("files_truncated")}, key=str.casefold)
         if cut:
+            # One note for every cut list, installers' and plain mods' together, at the top (by its code, not its words).
             answer["truncated"] = sorted({*answer["truncated"], *cut}, key=str.casefold)
-            answer["notes"] = [note for note in answer["notes"] if not note.startswith("The list of files was cut")]
-            names = ", ".join(answer["truncated"][:4]) + (
-                f" and {len(answer['truncated']) - 4} more" if len(answer["truncated"]) > 4 else "")
-            answer["notes"].insert(0, f"The list of files was cut short for {names}, so a file may be missing "
-                                      "from the answer.")
+            answer["note_items"] = [{"kind": "truncated", "names": list(answer["truncated"])},
+                                    *(note for note in answer["note_items"] if note.get("kind") != "truncated")]
+        answer["notes"] = [note_text(note) for note in answer["note_items"]]
 
     def _plain_rows(self, wanted: str, scope: dict[str, int]) -> tuple[list[tuple[str, str, str]], set[str]]:
         """(event id, path, how) of the plain files that are ``wanted``, and the events with more files of that name than

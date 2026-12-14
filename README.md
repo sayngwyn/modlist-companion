@@ -31,6 +31,7 @@ Started MO2 before the file was in place? It won't look again. Close MO2, back u
 - **An update helper.** See new, renamed and removed installer options, plus what you picked differently this time.
 - **File lookup and comparison.** **More > Which option installed...?** connects a file or plugin to its installer option. **More > Compare choices...** compares installs, copies of a mod or two MO2 instances. Profile notes show where each mod is enabled.
 - **Exports you can keep.** Save an install guide as Markdown or HTML, a choices file, or recorded installs and reminders as JSON. The List history page separately exports list changes as Markdown or plain text.
+- **Languages.** English, plus a built-in Russian translation that switches on by itself when MO2's language is Russian (MO2 Settings, General, Language). Every other language shows English.
 
 <p align="center"><img alt="Comparison of two copies of a mod, showing different texture resolution, normal-map and snow-cap choices; example data" src="https://sayngwyn.com/img/page/modlist-companion/compare-choices-v1.png"></p>
 
@@ -43,13 +44,13 @@ Install **one edition**, never both.
 
 | Your FOMOD installer | Companion edition |
 |---|---|
-| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.0.5.zip` |
-| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.0.5.zip` |
+| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.0.6.zip` |
+| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.0.6.zip` |
 
 1. Close MO2 and back up any existing Companion data.
 2. Upgrading from **FOMOD Logger 1.x**? Follow [Coming from FOMOD Logger](#coming-from-fomod-logger) above first.
 3. Switching from Companion's Plus edition? Remove `plugins/fomod_logger_plus.py`, `fomod_logger_plus_docs/` and `fomod_logger_plus-manifest.json` first. Both editions share `plugins/fomod_logger_support/`; the package you extract supplies that folder.
-4. Extract `modlist-companion-1.0.5.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** MO2's stock `installer_fomod.dll` is left alone.
+4. Extract `modlist-companion-1.0.6.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** MO2's stock `installer_fomod.dll` is left alone.
 5. Start MO2. **FOMOD Logger** and **FOMOD Logger Native Installer** should load without a problem notice. Open **Modlist Companion** from the tools menu and install a FOMOD mod as usual.
 
 The plugin keeps its internal FOMOD Logger names for compatibility. Its data is in `<MO2 plugin data folder>/fomod_logger/`; the Plus edition uses a separate folder.

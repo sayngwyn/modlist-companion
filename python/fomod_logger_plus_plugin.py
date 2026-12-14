@@ -30,6 +30,7 @@ _DLL_DIRECTORY = (
 
 from fomod_logger_support import plugin_base as _base  # noqa: E402,F401 - the tests reach the shared code through it
 from fomod_logger_support.core import plain_record  # noqa: E402
+from fomod_logger_support.i18n import N_, tr, trf  # noqa: E402
 from fomod_logger_support.core.identity import stable_instance_id  # noqa: E402
 from fomod_logger_support.core.storage import EventStore  # noqa: E402
 from fomod_logger_support.plugin_base import CompanionPlugin  # noqa: E402
@@ -47,7 +48,8 @@ _RECORD_RETRY_MS = (500, 1_500)
 _KEY_RUNTIME, _KEY_STATE, _KEY_WINDOW = 1, 6, 7
 _KEY_OTHER_EDITION, _KEY_FOMOD_PLUS_MISSING, _KEY_RECORDS, _KEY_PLAIN = 10, 11, 12, 13
 
-_MISSING_TEXT = ("Modlist Companion (for FOMOD Plus) needs FOMOD Plus; install it or use the standard edition")
+def _missing_text() -> str:
+    return tr("Modlist Companion (for FOMOD Plus) needs FOMOD Plus; install it or use the standard edition")
 
 
 def job_archive(job: RebuildJob) -> str:
@@ -57,9 +59,9 @@ def job_archive(job: RebuildJob) -> str:
 class FomodLoggerPlusPlugin(CompanionPlugin):
     PLUGIN_NAME = "FOMOD Logger Plus"
     DISPLAY_NAME = "Modlist Companion (for FOMOD Plus)"
-    DESCRIPTION = ("Remembers the FOMOD choices FOMOD Plus saved, records every mod, and keeps a history of what "
-                   "changed in your list. Needs FOMOD Plus; it has no installer of its own.")
-    TOOLTIP = "Open Modlist Companion: your FOMOD choices and your list's history (for FOMOD Plus)"
+    DESCRIPTION = N_("Remembers the FOMOD choices FOMOD Plus saved, records every mod, and keeps a history of what "
+                     "changed in your list. Needs FOMOD Plus; it has no installer of its own.")
+    TOOLTIP = N_("Open Modlist Companion: your FOMOD choices and your list's history (for FOMOD Plus)")
     DATA_FOLDER = "fomod_logger_plus"
 
     def __init__(self) -> None:
@@ -88,7 +90,7 @@ class FomodLoggerPlusPlugin(CompanionPlugin):
 
     def _window_options(self) -> dict:
         # FOMOD Plus restores its own picks, so there is nothing for an imported choices file to do here.
-        return {"can_import": False, "scanner": self._scanner, "edition_label": "for FOMOD Plus"}
+        return {"can_import": False, "scanner": self._scanner, "edition_label": N_("for FOMOD Plus")}
 
     def _find_sevenzip(self) -> str:
         """MO2's own 7z.dll, which reads the download archives (zip files need none)."""
@@ -343,16 +345,17 @@ class FomodLoggerPlusPlugin(CompanionPlugin):
             plus_there = bool(self._organizer.isPluginEnabled(_FOMOD_PLUS_NAME))
         except Exception:
             plus_there = False
-        self._plus_missing_error = "" if plus_there else (
-            _MISSING_TEXT + ". Without FOMOD Plus nothing new is recorded; what was recorded before stays.")
+        self._plus_missing_error = "" if plus_there else trf(
+            "{problem}. Without FOMOD Plus nothing new is recorded; what was recorded before stays.",
+            problem=_missing_text())
         try:
             other = bool(self._organizer.isPluginEnabled(_FULL_EDITION_NAME))
         except Exception:
             other = False
         self._other_edition_error = (
-            "Both editions of Modlist Companion are enabled: this one (for FOMOD Plus) and the full edition with its "
-            "own installer. Keep one and disable the other in Mod Organizer's plugin settings; when you use FOMOD "
-            "Plus, keep this one." if other else "")
+            tr("Both editions of Modlist Companion are enabled: this one (for FOMOD Plus) and the full edition with "
+               "its own installer. Keep one and disable the other in Mod Organizer's plugin settings; when you use "
+               "FOMOD Plus, keep this one.") if other else "")
 
     def _failure_keys(self) -> list[int]:
         # MO2 asks from another thread: whether FOMOD Plus (and the other edition) are enabled was read on MO2's thread.
@@ -370,18 +373,21 @@ class FomodLoggerPlusPlugin(CompanionPlugin):
         if not self._record_errors:
             return ""
         shown = list(self._record_errors.values())
-        more = f" and {len(shown) - 3} more" if len(shown) > 3 else ""
-        return "The choices FOMOD Plus saved could not be used for: " + "; ".join(shown[:3]) + more + "."
+        if len(shown) > 3:
+            return trf("The choices FOMOD Plus saved could not be used for: {failures} and {more} more.",
+                       failures="; ".join(shown[:3]), more=len(shown) - 3)
+        return trf("The choices FOMOD Plus saved could not be used for: {failures}.", failures="; ".join(shown[:3]))
 
     def _short_text(self, key: int) -> str:
+        # MO2 asks from its other thread: ``tr`` only reads the language cached on the main thread.
         return {
-            _KEY_RUNTIME: "Modlist Companion encountered a runtime error",
-            _KEY_STATE: "Modlist Companion could not update installed-mod state",
-            _KEY_WINDOW: "Modlist Companion window could not read its data",
-            _KEY_FOMOD_PLUS_MISSING: _MISSING_TEXT,
-            _KEY_OTHER_EDITION: "Two editions of Modlist Companion are enabled; keep one",
-            _KEY_RECORDS: "Modlist Companion could not use the choices FOMOD Plus saved for some mods",
-            _KEY_PLAIN: "Modlist Companion could not record some mods",
+            _KEY_RUNTIME: tr("Modlist Companion encountered a runtime error"),
+            _KEY_STATE: tr("Modlist Companion could not update installed-mod state"),
+            _KEY_WINDOW: tr("Modlist Companion window could not read its data"),
+            _KEY_FOMOD_PLUS_MISSING: _missing_text(),
+            _KEY_OTHER_EDITION: tr("Two editions of Modlist Companion are enabled; keep one"),
+            _KEY_RECORDS: tr("Modlist Companion could not use the choices FOMOD Plus saved for some mods"),
+            _KEY_PLAIN: tr("Modlist Companion could not record some mods"),
         }.get(key, "")
 
     def _full_text(self, key: int) -> str:

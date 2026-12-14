@@ -12,6 +12,8 @@ from typing import Any
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
+from ..i18n import tr, trf, trn
+
 
 def _label(text: str, name: str = "") -> QLabel:
     label = QLabel(text)
@@ -29,7 +31,7 @@ class ScanDialog(QDialog):
 
     def __init__(self, parent: QWidget, scanner: Any, on_finished=None, *, plus: bool = False):
         super().__init__(parent)
-        self.setWindowTitle("Scan existing mods")
+        self.setWindowTitle(tr("Scan existing mods"))
         self.setObjectName("scanDialog")
         self._scanner = scanner
         self._on_finished = on_finished
@@ -37,9 +39,11 @@ class ScanDialog(QDialog):
         self.running = False
         layout = QVBoxLayout(self)
         layout.addWidget(_label(
-            "Recording each mod Companion has no record of: its version, archive, files and plugins. "
-            + ("Mods FOMOD Plus installed get their choices rebuilt from the download archive as well. " if plus else "")
-            + "MO2 stays usable meanwhile."))
+            tr("Recording each mod Companion has no record of: its version, archive, files and plugins. Mods FOMOD "
+               "Plus installed get their choices rebuilt from the download archive as well. MO2 stays usable "
+               "meanwhile.") if plus else
+            tr("Recording each mod Companion has no record of: its version, archive, files and plugins. MO2 stays "
+               "usable meanwhile.")))
         self.status = _label("", "scanStatus")
         layout.addWidget(self.status)
         self.bar = QProgressBar()
@@ -50,7 +54,7 @@ class ScanDialog(QDialog):
         layout.addWidget(self.result)
         row = QHBoxLayout()
         row.addStretch(1)
-        self.button = QPushButton("Cancel")
+        self.button = QPushButton(tr("Cancel", "a button: stop the scan"))
         self.button.setObjectName("tool")
         self.button.setDefault(True)
         self.button.clicked.connect(self._pressed)
@@ -64,20 +68,30 @@ class ScanDialog(QDialog):
         self.summary = None
         self.running = True
         self.result.setText("")
-        self.button.setText("Cancel")
+        self.button.setText(tr("Cancel", "a button: stop the scan"))
         self.bar.setRange(0, 0)           # busy until the first progress report says how many there are
-        self.status.setText("Looking for mods to record…")
+        self.status.setText(tr("Looking for mods to record…"))
         started = self._scanner.start(self._progress, self._done)
         if started is None:
             self.running = False
-            self.status.setText("A scan is already running.")
-            self.button.setText("Close")
+            self.status.setText(tr("A scan is already running."))
+            self.button.setText(tr("Close", "a button"))
+
+    def _fit(self) -> None:
+        """Grow (never shrink) to what the texts need: a longer sentence in another language, a list of problems."""
+
+        layout = self.layout()
+        if layout is not None:
+            needed = layout.heightForWidth(self.width())
+            if needed > self.height():
+                self.resize(self.width(), needed)
 
     def _progress(self, finished: int, total: int, name: str) -> None:
         self.bar.setRange(0, max(1, total))
         self.bar.setValue(min(finished, total))
-        self.bar.setFormat(f"{finished} of {total}")
-        self.status.setText(f"Reading {name}…" if finished < total else "Finishing…")
+        self.bar.setFormat(trf("{done} of {total}", "progress", done=finished, total=total))
+        self.status.setText(trf("Reading {mod}…", mod=name) if finished < total else tr("Finishing…"))
+        self._fit()
 
     def _done(self, summary: Any) -> None:
         self.running = False
@@ -85,14 +99,17 @@ class ScanDialog(QDialog):
         total = max(1, summary.total)
         self.bar.setRange(0, total)
         self.bar.setValue(min(summary.done, total))
-        self.bar.setFormat(f"{summary.done} of {summary.total}")
-        self.status.setText("Stopped." if summary.cancelled else "Done.")
-        text = summary.message()
+        self.bar.setFormat(trf("{done} of {total}", "progress", done=summary.done, total=summary.total))
+        self.status.setText(tr("Stopped.", "the scan") if summary.cancelled else tr("Done.", "the scan"))
+        text = summary.message(trf, trn)
         if summary.problems:
-            text += "\n" + "\n".join(summary.problems[:4]) + (f"\n…and {len(summary.problems) - 4} more." if len(summary.problems) > 4 else "")
+            text += "\n" + "\n".join(summary.problems[:4]) + (
+                "\n" + trn(len(summary.problems) - 4, "…and {n} more.", "…and {n} more.", "problems")
+                if len(summary.problems) > 4 else "")
         self.result.setText(text)
-        self.button.setText("Close")
+        self.button.setText(tr("Close", "a button"))
         self.button.setEnabled(True)
+        self._fit()
         if self._on_finished is not None:
             self._on_finished(summary)
 
@@ -107,7 +124,7 @@ class ScanDialog(QDialog):
         if self.running:
             self._scanner.cancel()
             self.button.setEnabled(False)
-            self.status.setText("Stopping after the mod being read…")
+            self.status.setText(tr("Stopping after the mod being read…"))
             return
         super().reject()
 

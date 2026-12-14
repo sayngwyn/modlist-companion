@@ -16,20 +16,31 @@ from ..core.installer_changes import installer_changes
 from ..core.missed_patches import find_missed_patches
 from ..core.patch_alerts import live_alerts
 from ..core.storage import EventStore, _search_key
+from ..i18n import fmt_date, tr, trf, trn
 
 CHOICES = ("all", "picked", "skipped")
 SORTS = ("newest", "oldest", "name")
 VIEWS = ("current", "history")
 # The colored totals at the top of the window, each of which narrows the left list to the mods with that status.
 STATUS_FILTERS = ("missed", "masters", "off", "revisit")
-# What each one is called in the sentence "No mods with ...": the same words the totals use.
-STATUS_WORDS = {
-    "missed": "possible missed patches",
-    "masters": "plugins that can't load",
-    "off": "plugins switched off",
-    "revisit": "reminders to revisit",
-}
+# The sentences about them ("No mods with ...", the chips' tooltips) are whole per status, so that another language
+# can bend each its own way (``status_tooltip``, ``empty_filter_message``).
 PLAIN_ONLY_MESSAGE = "Every mod here was installed without installer options."
+
+
+def plain_only_message() -> str:
+    return tr("Every mod here was installed without installer options.")
+
+
+def status_tooltip(kind: str) -> str:
+    """The tooltip of a status chip, one whole sentence per status."""
+
+    return {
+        "missed": lambda: tr("Show only mods with possible missed patches. Click again to show all."),
+        "masters": lambda: tr("Show only mods with plugins that can't load. Click again to show all."),
+        "off": lambda: tr("Show only mods with plugins switched off. Click again to show all."),
+        "revisit": lambda: tr("Show only mods with reminders to revisit. Click again to show all."),
+    }[kind]()
 
 
 @dataclass
@@ -272,11 +283,24 @@ def empty_filter_message(snapshot: Snapshot, state: ViewState) -> str:
     if not snapshot.events or not filtering(state):
         return ""
     if not state.status:
-        return PLAIN_ONLY_MESSAGE if state.installers_only else ""
-    what = "No mods to revisit" if state.status == "revisit" else f"No mods with {STATUS_WORDS[state.status]}"
+        return plain_only_message() if state.installers_only else ""
     if state.installers_only:      # both are on: say so, and how to see more
-        return f"{what} among the installers shown. Turn off Installers only or click the chip again to show more."
-    return f"{what}. Click the chip again to show all."
+        return {
+            "missed": lambda: tr("No mods with possible missed patches among the installers shown. Turn off "
+                                 "Installers only or click the chip again to show more."),
+            "masters": lambda: tr("No mods with plugins that can't load among the installers shown. Turn off "
+                                  "Installers only or click the chip again to show more."),
+            "off": lambda: tr("No mods with plugins switched off among the installers shown. Turn off Installers "
+                              "only or click the chip again to show more."),
+            "revisit": lambda: tr("No mods to revisit among the installers shown. Turn off Installers only or click "
+                                  "the chip again to show more."),
+        }[state.status]()
+    return {
+        "missed": lambda: tr("No mods with possible missed patches. Click the chip again to show all."),
+        "masters": lambda: tr("No mods with plugins that can't load. Click the chip again to show all."),
+        "off": lambda: tr("No mods with plugins switched off. Click the chip again to show all."),
+        "revisit": lambda: tr("No mods to revisit. Click the chip again to show all."),
+    }[state.status]()
 
 
 def stale_status(snapshot: Snapshot, state: ViewState) -> bool:
@@ -294,7 +318,7 @@ def option_label(event: dict[str, Any], option_id: str) -> str:
         for group in step.get("groups", []):
             for option in group.get("options", []):
                 if option["id"] == option_id:
-                    return f"{option.get('name') or 'Unnamed option'} ({group.get('name') or step.get('name')})"
+                    return f"{option.get('name') or tr('Unnamed option')} ({group.get('name') or step.get('name')})"
     return ""
 
 
@@ -316,16 +340,16 @@ def changes_line(change: dict[str, Any]) -> str:
 
     parts = []
     if change["added"]:
-        parts.append(plural(len(change["added"]), "new option"))
+        parts.append(trn(len(change["added"]), "{n} new option", "{n} new options"))
     if change["removed"]:
-        parts.append(f"{len(change['removed'])} removed")
+        parts.append(trn(len(change["removed"]), "{n} removed", "{n} removed", "options removed from an installer"))
     if change["renamed"]:
-        parts.append(f"{len(change['renamed'])} renamed")
+        parts.append(trn(len(change["renamed"]), "{n} renamed", "{n} renamed", "options renamed in an installer"))
     if change["steps_added"]:
-        parts.append(plural(len(change["steps_added"]), "new page"))
+        parts.append(trn(len(change["steps_added"]), "{n} new page", "{n} new pages"))
     old, new = change.get("old_version"), change.get("new_version")
-    lead = f"{old} → {new}: " if old and new and old != new else "Reinstalled: " if old and old == new else ""
-    return lead + ", ".join(parts)
+    lead = f"{old} → {new}: " if old and new and old != new else tr("Reinstalled: ") if old and old == new else ""
+    return lead + tr(", ", "between the parts of a list").join(parts)
 
 
 def picks_text(change: dict[str, Any]) -> str:
@@ -333,10 +357,10 @@ def picks_text(change: dict[str, Any]) -> str:
 
     parts = []
     if change["picked"]:
-        parts.append(f"+{len(change['picked'])} picked")
+        parts.append(trn(len(change["picked"]), "+{n} picked", "+{n} picked", "options picked"))
     if change["unpicked"]:
-        parts.append(f"−{len(change['unpicked'])} unpicked")
-    return ", ".join(parts)
+        parts.append(trn(len(change["unpicked"]), "−{n} unpicked", "−{n} unpicked", "options unpicked"))
+    return tr(", ", "between the parts of a list").join(parts)
 
 
 def patch_line(item: dict[str, Any]) -> tuple[str, str]:
@@ -345,13 +369,16 @@ def patch_line(item: dict[str, Any]) -> tuple[str, str]:
     patch = item["patch"]
     needs = ", ".join(patch["needs"])
     if patch["state"] == "needs-disabled":
-        return f"New: {item['name']} — made for {needs}, which you have switched off", "off"
+        return trf("New: {option} — made for {mods}, which you have switched off", option=item["name"], mods=needs), "off"
     if patch["picked"]:
-        return f"New: {item['name']} — you have {needs}; you picked it", "picked"
+        return trf("New: {option} — you have {mods}; you picked it", option=item["name"], mods=needs), "picked"
     if patch["have"]:
-        return f"New: {item['name']} — you have {needs}; its plugin is already in your list", ""
-    how = "you skipped it" if item.get("available", True) else "it wasn't available when you installed"
-    return f"New: {item['name']} — you have {needs}; {how}", "missed"
+        return trf("New: {option} — you have {mods}; its plugin is already in your list",
+                   option=item["name"], mods=needs), ""
+    if item.get("available", True):
+        return trf("New: {option} — you have {mods}; you skipped it", option=item["name"], mods=needs), "missed"
+    return trf("New: {option} — you have {mods}; it wasn't available when you installed",
+               option=item["name"], mods=needs), "missed"
 
 
 def plural(count: int, word: str, many: str | None = None) -> str:
@@ -362,35 +389,49 @@ def summary(snapshot: Snapshot, state: ViewState, shown: int | None = None) -> t
     """(count, extra parts, alert) for the line under the title. ``shown`` is how many installs the list draws
     after the filters (``len(visible_events(...))``); with a filter on, the count reads "Showing N of M mods"."""
 
+    text, extra, revisit, alert = summary_parts(snapshot, state, shown)
+    if revisit:
+        extra.insert(len(extra) - (1 if state.include_hidden else 0), revisit)
+    return text, extra, alert
+
+
+def summary_parts(snapshot: Snapshot, state: ViewState, shown: int | None = None) -> tuple[str, list[str], str, str]:
+    """``summary`` with the reminder count apart, (count, other parts, reminders, alert): the window shows the
+    reminders as a chip of their own."""
+
     count = len(snapshot.events)
     narrowed = filtering(state) and shown is not None
     if state.view == "history":
-        text = (f"Showing {shown:,} of {count:,} installs in history" if narrowed and shown is not None
-                else plural(count, "install") + " in history")
+        text = (trn(count, "Showing {shown:,} of {n:,} installs in history",
+                    "Showing {shown:,} of {n:,} installs in history", shown=shown) if narrowed and shown is not None
+                else trn(count, "{n} install in history", "{n} installs in history"))
     elif narrowed and shown is not None:
-        text = f"Showing {shown:,} of {count:,} mod{'' if count == 1 else 's'}"
+        text = trn(count, "Showing {shown:,} of {n:,} mod", "Showing {shown:,} of {n:,} mods", shown=shown)
+    elif state.query.strip():
+        text = trn(count, "{n} mod match", "{n} mods match")
     else:
-        text = plural(count, "mod") + (" match" if state.query.strip() else " logged")
+        text = trn(count, "{n} mod logged", "{n} mods logged")
     pending = sum(1 for review in snapshot.reviews if review.get("state") == "pending")
     extra = []
     plain = sum(1 for event in snapshot.events if is_plain(event))
     if plain:
-        extra.append(f"{plain:,} without installer options" + (" hidden" if state.installers_only else ""))
-    if pending:
-        extra.append(f"{pending} to revisit")
+        extra.append(trn(plain, "{n:,} without installer options hidden", "{n:,} without installer options hidden")
+                     if state.installers_only else
+                     trn(plain, "{n:,} without installer options", "{n:,} without installer options"))
+    revisit = trn(pending, "{n} to revisit", "{n} to revisit") if pending else ""
     if state.include_hidden:
-        extra.append("including hidden")
+        extra.append(tr("including hidden"))
     # Switched-off patches are listed separately and don't raise the alert.
     missing = sum(1 for item in snapshot.missed if item.get("state", "missing") == "missing")
-    alert = plural(missing, "possible missed patch", "possible missed patches") if missing else ""
-    return text, extra, alert
+    alert = trn(missing, "{n} possible missed patch", "{n} possible missed patches") if missing else ""
+    return text, extra, revisit, alert
 
 
 def format_date(value: str | None) -> str:
     if not value:
-        return "unknown date"
+        return tr("unknown date")
     try:
         moment = datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone()
     except ValueError:
         return value
-    return moment.strftime("%b %d, %Y, %I:%M %p").replace(" 0", " ")
+    return fmt_date(moment, "date_time") or moment.strftime("%b %d, %Y, %I:%M %p").replace(" 0", " ")

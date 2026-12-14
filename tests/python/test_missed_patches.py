@@ -462,12 +462,13 @@ def test_a_patch_for_a_switched_off_plugin_is_present_but_disabled():
     order["unchecked_plugins"] = ["Village.esp"]
     [item] = find_missed_patches([event], order)["missed"]
     assert item["state"] == "needs-disabled"
-    assert item["disabled"] == [{"plugin": "Village.esp", "where": "unchecked in the plugin list"}]
+    assert item["disabled"] == [{"plugin": "Village.esp", "where": "unchecked in the plugin list", "where_kind": "unchecked"}]
 
     order = load_order()
     order["disabled_mod_plugins"] = {"Village.esp": "Village"}
     [item] = find_missed_patches([event], order)["missed"]
-    assert item["disabled"] == [{"plugin": "Village.esp", "where": "its mod “Village” is disabled"}]
+    assert item["disabled"] == [{"plugin": "Village.esp", "where": "its mod “Village” is disabled",
+                                 "where_kind": "mod_disabled", "where_mod": "Village"}]
 
 
 def test_an_installed_but_switched_off_patch_is_reported_as_such():
@@ -476,7 +477,7 @@ def test_an_installed_but_switched_off_patch_is_reported_as_such():
     order["unchecked_plugins"] = ["GP - Village.esp"]
     [item] = find_missed_patches([event], order)["missed"]
     assert item["state"] == "patch-disabled"
-    assert item["disabled"] == [{"plugin": "GP - Village.esp", "where": "unchecked in the plugin list"}]
+    assert item["disabled"] == [{"plugin": "GP - Village.esp", "where": "unchecked in the plugin list", "where_kind": "unchecked"}]
 
 
 def test_missing_patches_come_before_switched_off_ones_and_absent_plugins_stay_quiet():
@@ -494,7 +495,7 @@ def test_a_picked_option_whose_plugin_is_unchecked_is_flagged():
     order["unchecked_plugins"] = ["GP - Village.esp"]
     [item] = find_missed_patches([event], order)["missed"]
     assert item["state"] == "picked-disabled" and item["label"] == "Village patch"
-    assert item["disabled"] == [{"plugin": "GP - Village.esp", "where": "unchecked in the plugin list", "missing": []}]
+    assert item["disabled"] == [{"plugin": "GP - Village.esp", "where": "unchecked in the plugin list", "where_kind": "unchecked", "missing": []}]
     order["unchecked_plugins"] = []
     order["active_plugins"].append("GP - Village.esp")
     assert find_missed_patches([event], order)["missed"] == []  # switched on: nothing to say
@@ -520,7 +521,7 @@ def test_a_picked_plugin_switched_on_with_a_missing_master_is_flagged():
     order["plugin_masters"] = {"Lux Via - Keld Nar patch.esp": ["Skyrim.esm", "Keld-Nar.esp"]}
     [item] = find_missed_patches([event], order)["missed"]
     assert item["state"] == "missing-masters"
-    assert item["disabled"] == [{"plugin": "Lux Via - Keld Nar patch.esp", "where": "switched on", "on": True,
+    assert item["disabled"] == [{"plugin": "Lux Via - Keld Nar patch.esp", "where": "switched on", "where_kind": "on", "on": True,
                                  "missing": ["Keld-Nar.esp"]}]
     order["plugin_masters"]["Lux Via - Keld Nar patch.esp"] = ["Skyrim.esm"]
     assert find_missed_patches([event], order)["missed"] == []  # masters all there: nothing to say

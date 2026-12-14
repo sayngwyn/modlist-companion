@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from .core.words import Trf, Trn, english_trf, english_trn
+
 FAILED, CANCELLED = "failed", "cancelled"
 # What each kind of result is counted as.
 _COUNTED = {"rebuilt": "rebuilt", "names-only": "names_only", "plain": "plain"}
@@ -34,24 +36,31 @@ class ScanSummary:
     def done(self) -> int:
         return self.rebuilt + self.names_only + self.plain + self.failed + self.skipped
 
-    def message(self) -> str:
+    def message(self, trf: Trf = english_trf, trn: Trn = english_trn) -> str:
+        """The scan's outcome in one sentence, in the language ``trf``/``trn`` give (English by default)."""
+
         if self.total == 0:
-            return "Every mod in your list already has a record here."
+            return trf("Every mod in your list already has a record here.")
         parts = []
         if self.plain:
-            parts.append(f"{self.plain} recorded as installed without an installer")
+            parts.append(trn(self.plain, "{n} recorded as installed without an installer",
+                             "{n} recorded as installed without an installer", "mods"))
         if self.rebuilt:
-            parts.append(f"{self.rebuilt} rebuilt from their download archives")
+            parts.append(trn(self.rebuilt, "{n} rebuilt from their download archives",
+                             "{n} rebuilt from their download archives", "mods"))
         if self.names_only:
-            parts.append(f"{self.names_only} with option names only (the archive could not be used)")
+            parts.append(trn(self.names_only, "{n} with option names only (the archive could not be used)",
+                             "{n} with option names only (the archive could not be used)", "mods"))
         if self.failed:
-            parts.append(f"{self.failed} could not be read")
+            parts.append(trn(self.failed, "{n} could not be read", "{n} could not be read", "mods"))
         if self.skipped:
-            parts.append(f"{self.skipped} already had a record by then")
-        text = ", ".join(parts) if parts else "nothing done"
+            parts.append(trn(self.skipped, "{n} already had a record by then", "{n} already had a record by then",
+                             "mods"))
+        text = trf(", ", "between the parts of a list").join(parts) if parts else trf("nothing done")
         if self.cancelled:
-            return f"Stopped after {self.done} of {self.total} mods: {text}."
-        return f"{self.done} of {self.total} mods: {text}."
+            return trn(self.total, "Stopped after {done} of {n} mods: {text}.", "Stopped after {done} of {n} mods: {text}.",
+                       done=self.done, text=text)
+        return trn(self.total, "{done} of {n} mods: {text}.", "{done} of {n} mods: {text}.", done=self.done, text=text)
 
 
 class Scanner:

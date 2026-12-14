@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .file_origin import _key as _path_key
+from .words import Trf, Trn, english_trf, english_trn
 from .installer_changes import compare_events
 from .reviews import option_walk
 
@@ -286,52 +287,64 @@ def compare_installs(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def describe_plain(plain: dict[str, Any]) -> str:
-    """One plain sentence on how two installs without installer choices differ."""
+def describe_plain(plain: dict[str, Any], trf: Trf = english_trf) -> str:
+    """One plain sentence on how two installs without installer choices differ (English unless the caller hands in
+    its translator)."""
 
     parts = []
     if plain["version_differs"]:
-        parts.append(f"the version ({plain['version'][0] or 'unknown'} → {plain['version'][1] or 'unknown'})")
+        unknown = trf("unknown", "a version nobody knows")
+        parts.append(trf("the version ({before} → {after})", before=plain["version"][0] or unknown,
+                         after=plain["version"][1] or unknown))
     if plain["archive_differs"]:
-        parts.append("the archive")
+        parts.append(trf("the archive"))
     if plain["plugins"] and (plain["plugins"]["only_a"] or plain["plugins"]["only_b"]):
-        parts.append("the plugins")
+        parts.append(trf("the plugins"))
     if plain["files"] and plain["files"]["differs"]:
-        parts.append("the files")
+        parts.append(trf("the files"))
     if not parts:
-        return "Nothing differs: the same version, archive, plugins and files."
-    return "These differ: " + ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] + "."
+        return trf("Nothing differs: the same version, archive, plugins and files.")
+    listed = parts[0] if len(parts) == 1 else trf(
+        "{names} and {last}", "a list of names", names=trf(", ", "between the parts of a list").join(parts[:-1]),
+        last=parts[-1])
+    return trf("These differ: {parts}.", parts=listed)
 
 
-def describe(result: dict[str, Any]) -> str:
+def describe(result: dict[str, Any], trf: Trf = english_trf, trn: Trn = english_trn) -> str:
     """One plain sentence on how two installs differ ("Identical choices." when they don't)."""
 
     counts = result["counts"]
     plain = result.get("plain")
     if plain and plain["both_plain"]:
-        return describe_plain(plain)
+        return describe_plain(plain, trf)
     if plain:
         # One side has installer choices and the other has none: there are no picks to compare.
-        differing = [word for word, differs in (("version", plain["version_differs"]),
-                                                ("archive", plain["archive_differs"])) if differs]
-        return ("One was installed through an installer and the other was not"
-                + (f"; the {' and the '.join(differing)} differ" if differing else "") + ".")
+        if plain["version_differs"] and plain["archive_differs"]:
+            return trf("One was installed through an installer and the other was not; the version and the archive "
+                       "differ.")
+        if plain["version_differs"]:
+            return trf("One was installed through an installer and the other was not; the version differ.")
+        if plain["archive_differs"]:
+            return trf("One was installed through an installer and the other was not; the archive differ.")
+        return trf("One was installed through an installer and the other was not.")
     if result["status"] == SAME:
-        return "The choices are identical."
+        return trf("The choices are identical.")
     parts = []
     if counts["picks"]:
         only_a = sum(1 for page in result["pages"] for group in page["groups"] for o in group["options"]
                      if o["status"] == "picked-a")
-        parts.append(f"{plural(counts['picks'], 'pick')} differ ({only_a} only in A, {counts['picks'] - only_a} only in B)")
+        parts.append(trn(counts["picks"], "{n} pick differ ({a} only in A, {b} only in B)",
+                         "{n} picks differ ({a} only in A, {b} only in B)", a=only_a, b=counts["picks"] - only_a))
     else:
-        parts.append("The picks are the same")
+        parts.append(trf("The picks are the same"))
     if counts["offered"]:
-        parts.append(f"{plural(counts['offered'], 'option')} only in one installer")
+        parts.append(trn(counts["offered"], "{n} option only in one installer", "{n} options only in one installer"))
     if counts["renamed"]:
-        parts.append(f"{plural(counts['renamed'], 'option')} labelled differently")
+        parts.append(trn(counts["renamed"], "{n} option labelled differently", "{n} options labelled differently"))
     if counts["pages"]:
-        parts.append(f"{plural(counts['pages'], 'page')} differ between the installers")
-    return "; ".join(parts) + "."
+        parts.append(trn(counts["pages"], "{n} page differ between the installers",
+                         "{n} pages differ between the installers"))
+    return trf("{parts}.", "a sentence made of parts", parts="; ".join(parts))
 
 
 # --- the installs of one mod -------------------------------------------------------------------------------
@@ -536,13 +549,14 @@ def _instance_brief(events: list[dict[str, Any]], instance_id: str) -> dict[str,
     return {"id": instance_id, "label": instance_id}
 
 
-def describe_instances(result: dict[str, Any]) -> str:
+def describe_instances(result: dict[str, Any], trf: Trf = english_trf, trn: Trn = english_trn) -> str:
     counts = result["counts"]
     if not counts["mods"]:
-        return "Neither instance has a logged mod to compare."
-    parts = [f"{counts['different']} with different picks", f"{counts['only_a']} only in A", f"{counts['only_b']} only in B",
-             f"{counts['same']} identical"]
-    return f"{plural(counts['mods'], 'mod')}: " + ", ".join(parts) + "."
+        return trf("Neither instance has a logged mod to compare.")
+    return trn(counts["mods"],
+               "{n} mod: {different} with different picks, {only_a} only in A, {only_b} only in B, {same} identical.",
+               "{n} mods: {different} with different picks, {only_a} only in A, {only_b} only in B, {same} identical.",
+               different=counts["different"], only_a=counts["only_a"], only_b=counts["only_b"], same=counts["same"])
 
 
 # --- which profiles have a mod enabled ---------------------------------------------------------------------

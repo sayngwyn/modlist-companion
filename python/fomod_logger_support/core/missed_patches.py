@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable
 
+from .words import Trf, english_trf
+
 _WORD = re.compile(r"[^0-9a-z]+")
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
 # Words too common in option labels and mod names to identify a mod on their own.
@@ -121,12 +123,18 @@ class PatchLookup:
         self.base = {_fold(name) for name in load_order.get("base_plugins", [])}
         # Installed but switched off, and where: these make a patch "present but
         # disabled" rather than missing.
+        # The English ``where`` is kept as it always was; ``where_kind`` ("mod_disabled" with ``where_mod``, or
+        # "unchecked") is what the window builds its sentence from, in the user's language.
         self.switched_off: dict[str, str] = {}
+        self._off_kind: dict[str, tuple[str, str]] = {}
         for name, mod in (load_order.get("disabled_mod_plugins") or {}).items():
-            self.switched_off.setdefault(_fold(name), f"its mod “{mod}” is disabled")
+            if _fold(name) not in self.switched_off:
+                self.switched_off[_fold(name)] = f"its mod “{mod}” is disabled"
+                self._off_kind[_fold(name)] = ("mod_disabled", mod)
         for name in load_order.get("unchecked_plugins") or []:
             if _fold(name) not in self.active:
                 self.switched_off[_fold(name)] = "unchecked in the plugin list"
+                self._off_kind[_fold(name)] = ("unchecked", "")
         self._names: _NameIndex | None = None
         # MO2's masters of every plugin in the list. The installer reads masters only for options it did not install,
         # so for a mod's own installed plugin this is where its requirements are.
@@ -135,8 +143,13 @@ class PatchLookup:
             for name, masters in (load_order.get("plugin_masters") or {}).items()}
 
     def off(self, names_: Iterable[str]) -> list[dict[str, Any]]:
-        return [{"plugin": name, "where": self.switched_off[_fold(name)]}
-                for name in names_ if _fold(name) in self.switched_off]
+        found = []
+        for name in names_:
+            if _fold(name) in self.switched_off:
+                kind, mod = self._off_kind[_fold(name)]
+                found.append({"plugin": name, "where": self.switched_off[_fold(name)], "where_kind": kind,
+                              **({"where_mod": mod} if kind == "mod_disabled" else {})})
+        return found
 
     def target(self, evidence: dict[str, Any], label: str, *, own: set[str], mod_name: str,
                automatic: bool = False, available: bool = True,
@@ -318,6 +331,7 @@ def _candidates(event: dict[str, Any]) -> Iterable[dict[str, Any]]:
                 yield {
                     "option_id": option["id"],
                     "label": option.get("name") or "Unnamed option",
+                    "label_kind": "" if option.get("name") else "unnamed",
                     "step_name": step.get("name", ""),
                     "group_name": group.get("name", ""),
                     "available": bool(option.get("enabled")) and bool(step.get("visible")),
@@ -331,6 +345,7 @@ def _candidates(event: dict[str, Any]) -> Iterable[dict[str, Any]]:
             "option_id": "",
             "automatic_id": item["id"],
             "label": "Automatic install",
+            "label_kind": "automatic_install",
             "step_name": "",
             "group_name": "",
             "available": False,
@@ -347,12 +362,27 @@ def _picked(event: dict[str, Any]) -> Iterable[dict[str, Any]]:
             for option in group.get("options", []):
                 if option.get("selected"):
                     yield {"option_id": option["id"], "label": option.get("name") or "Unnamed option",
-                           "step_name": step.get("name", ""), "group_name": group.get("name", ""),
+                           "label_kind": "" if option.get("name") else "unnamed", "step_name": step.get("name", ""), "group_name": group.get("name", ""),
                            "automatic": False, "evidence": option}
     for item in event.get("automatic_installs", []) or []:
         if item.get("installed"):
-            yield {"option_id": "", "label": "Automatic install", "step_name": "", "group_name": "",
+            yield {"option_id": "", "label": "Automatic install", "label_kind": "automatic_install",
+                   "step_name": "", "group_name": "",
                    "automatic": True, "evidence": item}
+
+
+def item_label(item: dict[str, Any], trf: Trf = english_trf) -> str:
+    """The title of a missed-patch entry in the user's language (``trf``; English by default gives ``item["label"]``):
+    the option's own name is data and never changes; only the words this module made up are translated."""
+
+    kind = item.get("label_kind", "")
+    if kind == "automatic_patch":
+        return trf("Automatic patch for {mods}", mods=", ".join(item.get("needs") or []))
+    if kind == "automatic_install":
+        return trf("Automatic install")
+    if kind == "unnamed":
+        return trf("Unnamed option")
+    return item["label"]
 
 
 def has_patch_evidence(event: dict[str, Any]) -> bool:
@@ -393,7 +423,7 @@ def _plain_missing_masters(event: dict[str, Any], active: set[str], installed: s
             "event_id": event["event_id"], "mod_name": event.get("mod", {}).get("name", ""), "option_id": "",
             "label": name, "step_name": "", "group_name": "", "plugins": [name], "needs": [], "kind": "plain",
             "available": True, "automatic": False, "reminder": key in reminded, "state": "missing-masters",
-            "disabled": [{"plugin": name, "where": "switched on", "on": True, "missing": missing}],
+            "disabled": [{"plugin": name, "where": "switched on", "where_kind": "on", "on": True, "missing": missing}],
         })
     return found
 
@@ -471,14 +501,15 @@ def find_missed_patches(
             patch_off = off(plugins)
             if patch_off and state == "missing":
                 state = "patch-disabled"
-            label = candidate["label"]
+            label, label_kind = candidate["label"], candidate.get("label_kind", "")
             if candidate["automatic"]:
-                label = f"Automatic patch for {', '.join(needs)}"
+                label, label_kind = f"Automatic patch for {', '.join(needs)}", "automatic_patch"
             missed.append({
                 "event_id": event["event_id"],
                 "mod_name": mod_name,
                 "option_id": candidate["option_id"],
                 "label": label,
+                "label_kind": label_kind,
                 "step_name": candidate["step_name"],
                 "group_name": candidate["group_name"],
                 "plugins": plugins,
@@ -501,7 +532,8 @@ def find_missed_patches(
                 entry["missing"] = missing_masters(entry["plugin"])
             # Switched on with a master missing: MO2 ticks a new plugin itself,
             # and the game won't start with it like this.
-            disabled += [{"plugin": plugin, "where": "switched on", "on": True, "missing": missing_masters(plugin)}
+            disabled += [{"plugin": plugin, "where": "switched on", "where_kind": "on", "on": True,
+                          "missing": missing_masters(plugin)}
                          for plugin in plugins if _fold(plugin) in active and missing_masters(plugin)]
             if key in settled or not disabled:
                 continue
@@ -512,6 +544,7 @@ def find_missed_patches(
                 "mod_name": mod_name,
                 "option_id": picked["option_id"],
                 "label": picked["label"],
+                "label_kind": picked.get("label_kind", ""),
                 "step_name": picked["step_name"],
                 "group_name": picked["group_name"],
                 "plugins": plugins,

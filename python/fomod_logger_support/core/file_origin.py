@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Iterable
 
+from .words import Trf, Trn, english_trf, english_trn
+
 # Extensions that make a bare word look like a file name ("Foo.esp"), for the window's search box.
 KNOWN_EXTENSIONS = frozenset({
     ".esp", ".esm", ".esl", ".bsa", ".ba2", ".dds", ".nif", ".kf", ".hkx", ".tri", ".bgsm", ".bgem",
@@ -281,8 +283,9 @@ class FileIndex:
         cut = sorted({source.event["mod"]["name"] for source in self._sources
                       if source.truncated and source.event["event_id"] in scoped}, key=str.casefold)
         result = {"query": query, "path": path, "matches": found, "unrecorded": unrecorded, "truncated": cut,
-                  "notes": [], "more": more}
-        result["notes"] = self._notes(result, scoped)
+                  "notes": [], "note_items": [], "more": more}
+        result["note_items"] = self._notes(result, scoped)
+        result["notes"] = [note_text(note) for note in result["note_items"]]
         return result
 
     def _collect(self, wanted: str, scoped: set[str], out: dict[tuple[int, int], dict[str, Any]]) -> bool:
@@ -381,34 +384,63 @@ class FileIndex:
             match["detail"] = detail(match)
         return matches
 
-    def _notes(self, result: dict[str, Any], scoped: set[str]) -> list[str]:
-        notes = []
+    def _notes(self, result: dict[str, Any], scoped: set[str]) -> list[dict[str, Any]]:
+        """The notes under an answer, as codes with their names (``note_text`` words them)."""
+
+        notes: list[dict[str, Any]] = []
         if result["unrecorded"]:
-            names = result["unrecorded"]
-            notes.append(f"{plural(len(names), 'install')} ({_names(names)}) "
-                         + ("was" if len(names) == 1 else "were")
-                         + " logged before installer files were recorded, so only plugin names were checked.")
+            notes.append({"kind": "unrecorded", "names": list(result["unrecorded"])})
         if result["truncated"]:
-            notes.append("The list of files was cut short for " + _names(result["truncated"])
-                         + ", so a file may be missing from the answer.")
+            notes.append({"kind": "truncated", "names": list(result["truncated"])})
         if result["more"]:
-            notes.append("That folder holds a great many files; only the first of them are listed.")
+            notes.append({"kind": "more"})
         matched = {m["event_id"] for m in result["matches"]}
         reinstalled = sorted({event["mod"]["name"] for event_id, event in self._events.items()
                               if event_id in scoped and event.get("source", {}).get("reinstallation") is True
                               and (not matched or event_id in matched)}, key=str.casefold)
         if reinstalled:
-            notes.append(f"{_names(reinstalled)} {'was' if len(reinstalled) == 1 else 'were'} reinstalled. If you "
-                         "chose Merge, files from the earlier install may not be shown.")
+            notes.append({"kind": "reinstalled", "names": reinstalled})
         if not result["matches"] and result["path"]:
             roots = sorted({source.event["mod"]["name"] for source in self._sources
                             if source.event["event_id"] in scoped and source.picked
                             and any(entry.folder and not entry.key for entry in source.entries)},
                            key=str.casefold)
             if roots:
-                notes.append("These picked options install a whole folder into the mod folder, so the files inside "
-                             "them can't be told apart: " + _names(roots) + ".")
+                notes.append({"kind": "roots", "names": roots})
         return notes
+
+
+def note_text(note: dict[str, Any], trf: Trf = english_trf, trn: Trn = english_trn) -> str:
+    """One note under an answer in words (English unless the caller hands in its translator). ``note`` is
+    {"kind", "names"?, "limit"?}: unrecorded, truncated, more, reinstalled, roots, or plain_many (a plain mod with more
+    files of that name than are listed)."""
+
+    kind, names = note.get("kind"), note.get("names") or []
+    shown = _names(names, trf=trf)
+    if kind == "unrecorded":
+        return trn(len(names), "{n} install ({names}) was logged before installer files were recorded, so only plugin "
+                               "names were checked.",
+                   "{n} installs ({names}) were logged before installer files were recorded, so only plugin names "
+                   "were checked.", names=shown)
+    if kind == "truncated":
+        return trf("The list of files was cut short for {names}, so a file may be missing from the answer.",
+                   names=shown)
+    if kind == "more":
+        return trf("That folder holds a great many files; only the first of them are listed.")
+    if kind == "reinstalled":
+        return trn(len(names), "{names} was reinstalled. If you chose Merge, files from the earlier install may not be "
+                               "shown.",
+                   "{names} were reinstalled. If you chose Merge, files from the earlier install may not be shown.",
+                   names=shown)
+    if kind == "roots":
+        return trf("These picked options install a whole folder into the mod folder, so the files inside them can't "
+                   "be told apart: {names}.", names=shown)
+    if kind == "plain_many":
+        return trn(len(names), "{names} has more than {limit} files with that name: only the first {limit} of each "
+                               "are listed.",
+                   "{names} have more than {limit} files with that name: only the first {limit} of each are listed.",
+                   names=shown, limit=note.get("limit", 0))
+    return ""
 
 
 PLAIN_WORDS = "not installed through an installer"
@@ -458,22 +490,47 @@ def plain_path_matches(paths: list[str], query: str) -> set[str]:
 
 def _plain_match(event: dict[str, Any], name: str, path: str, how: str) -> dict[str, Any]:
     facts = " · ".join(part for part in (event["mod"].get("version"), event["source"].get("archive")) if part)
-    detail = f"has {path}" if how == "file" else f"has {path} (and other files in that folder)"
-    return {
+    found = {
         "event_id": event["event_id"], "instance_id": event["instance"]["id"], "mod_name": name,
         "completed_at": event.get("completed_at", ""), "hidden": bool(event.get("hidden")),
         "step": "", "group": "", "option": "", "option_id": PLAIN_OPTION, "automatic": False, "required": False,
         "label": name, "picked": True, "page_skipped": False, "how": how, "path": path, "source": "",
         "folder": False, "priority": 0, "recorded": True, "truncated": event["plain"].get("files_truncated") is True,
         "winner": False, "contested": False, "later": [], "overwritten_by": [], "may_also": [],
-        "may_also_write": False, "plain": True,
-        "text": f"{name} ({PLAIN_WORDS})", "detail": detail + (f" · {facts}" if facts else ""),
+        "may_also_write": False, "plain": True, "facts": facts,
     }
+    found["text"], found["detail"] = describe(found), detail(found)
+    return found
 
 
-def _names(names: list[str], limit: int = 4) -> str:
-    shown = ", ".join(names[:limit])
-    return shown + (f" and {len(names) - limit} more" if len(names) > limit else "")
+def _names(names: list[str], limit: int = 4, trf: Trf = english_trf) -> str:
+    shown = trf(", ", "between the parts of a list").join(names[:limit])
+    if len(names) <= limit:
+        return shown
+    return trf("{names} and {count} more", "a list of names cut short", names=shown, count=len(names) - limit)
+
+
+_AUTOMATIC = re.compile(r"Automatic install (\d+)")
+
+
+def shown_label(label: str, trf: Trf = english_trf) -> str:
+    """An option's label for the screen: the names this module makes up itself ("Unnamed option", "Automatic
+    install 2", "Required by the installer") in the caller's language; the mod, page, group and option names as
+    they are."""
+
+    if trf is english_trf:
+        return label
+    parts = []
+    for part in label.split(" › "):
+        automatic = _AUTOMATIC.fullmatch(part)
+        if automatic:
+            part = trf("Automatic install {number}", number=automatic.group(1))
+        elif part == REQUIRED_NAME:
+            part = trf("Required by the installer")
+        elif part == "Unnamed option":
+            part = trf("Unnamed option")
+        parts.append(part)
+    return " › ".join(parts)
 
 
 def plural(count: int, word: str) -> str:
@@ -521,46 +578,59 @@ def _inside(match: dict[str, Any], labels: list[str]) -> list[str]:
     return [label[len(lead):] if label.startswith(lead) else label for label in labels]
 
 
-def describe(match: dict[str, Any]) -> str:
-    """"Majestic Mountains › Textures › Texture resolution › 2K (picked)"."""
+def describe(match: dict[str, Any], trf: Trf = english_trf) -> str:
+    """"Majestic Mountains › Textures › Texture resolution › 2K (picked)", in the caller's language."""
 
+    label = shown_label(match["label"], trf)
+    if match.get("plain"):
+        return trf("{mod} (not installed through an installer)", mod=label)
     if match["required"]:
-        state = "always installed"
-    elif match["automatic"]:
-        state = "applied automatically" if match["picked"] else "not applied"
-    elif match["picked"]:
-        state = "picked"
-    else:
-        state = "not picked" + (", its page was skipped" if match["page_skipped"] else "")
-    return f"{match['label']} ({state})"
+        return trf("{option} (always installed)", option=label)
+    if match["automatic"]:
+        return (trf("{option} (applied automatically)", option=label) if match["picked"]
+                else trf("{option} (not applied)", option=label))
+    if match["picked"]:
+        return trf("{option} (picked)", option=label)
+    if match["page_skipped"]:
+        return trf("{option} (not picked, its page was skipped)", option=label)
+    return trf("{option} (not picked)", option=label)
 
 
-def detail(match: dict[str, Any]) -> str:
+def detail(match: dict[str, Any], trf: Trf = english_trf) -> str:
     """The second line of an answer: what it installs, and who wins when several picked options write it."""
 
+    def others(labels: list[str]) -> str:
+        return _names([shown_label(label, trf) for label in _inside(match, labels)], 2, trf)
+
+    if match.get("plain"):
+        text = (trf("has {path}", path=match["path"]) if match["how"] == "file"
+                else trf("has {path} (and other files in that folder)", path=match["path"]))
+        return text + (f" · {match['facts']}" if match.get("facts") else "")
     parts = []
     if match["how"] == "plugin":
-        parts.append(f"lists the plugin {match['path']}")
+        parts.append(trf("lists the plugin {path}", path=match["path"]))
     elif match["how"] == "inside":
-        parts.append(f"installs {match['path']}")
+        parts.append(trf("installs {path}", path=match["path"]))
     elif match["folder"]:
-        parts.append(f"installs the folder {match['path'] or 'into the mod folder'} (from {match['source']})")
+        parts.append(trf("installs the folder {path} (from {source})", path=match["path"], source=match["source"])
+                     if match["path"] else
+                     trf("installs the folder into the mod folder (from {source})", source=match["source"]))
     else:
-        parts.append(f"installs {match['path']}")
+        parts.append(trf("installs {path}", path=match["path"]))
     if match["priority"]:
-        parts.append(f"priority {match['priority']}")
+        parts.append(trf("priority {number}", number=match["priority"]))
     if match["winner"] and match["contested"]:
-        parts.append("likely winner: it is written last")
+        parts.append(trf("likely winner: it is written last"))
     elif match["overwritten_by"]:
-        parts.append("overwritten by " + _names(_inside(match, match["overwritten_by"]), 2))
+        parts.append(trf("overwritten by {options}", options=others(match["overwritten_by"])))
     elif match["later"] and not match["picked"]:
-        parts.append("a later entry also writes it: " + _names(_inside(match, match["later"]), 2))
+        parts.append(trf("a later entry also writes it: {options}", options=others(match["later"])))
     if match["may_also"]:
-        parts.append("a folder entry may also write it: " + _names(_inside(match, match["may_also"]), 2))
+        parts.append(trf("a folder entry may also write it: {options}", options=others(match["may_also"])))
     if match["may_also_write"]:
-        parts.append("may also write it (a file entry writes it for sure; this folder's files aren't recorded)")
+        parts.append(trf("may also write it (a file entry writes it for sure; this folder's files aren't recorded)"))
     if not match["recorded"]:
-        parts.append("file data isn't recorded for this install")
+        parts.append(trf("file data isn't recorded for this install"))
     elif match["truncated"]:
-        parts.append("this option's file list was cut short")
+        parts.append(trf("this option's file list was cut short"))
     return " · ".join(parts)

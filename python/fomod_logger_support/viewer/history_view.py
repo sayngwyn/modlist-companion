@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
 
 from ..core import history
 from ..core.storage import EventStore
+from ..i18n import N_, fmt_date, language, tr, tr_known, trf, trn
 from .rows import TintDelegate
 from .text_menu import use_themed_menu
 
@@ -34,6 +35,14 @@ _ENTRY, _DAY, _ITEM, _PLACEHOLDER = "entry", "day", "item", "placeholder"
 _ROLE = Qt.ItemDataRole.UserRole
 _ALL_PROFILES = "all"
 _EXPORT_LIMIT = history.KEEP_ENTRIES
+# The filter buttons' words, by group key (core's GROUPS labels are the English ones the export heading uses).
+_GROUP_LABELS = {"installs": N_("Installs and removals"), "mods_on_off": N_("Mods on or off"),
+                 "mod_order": N_("Mod order"), "plugins_on_off": N_("Plugins on or off"),
+                 "plugin_order": N_("Plugin order"), "profiles": N_("Profiles"), "programs": N_("Programs")}
+
+
+def _changes(count: int) -> str:
+    return trn(count, "{n:,} change", "{n:,} changes")
 
 
 class HistoryView(QWidget):
@@ -65,7 +74,7 @@ class HistoryView(QWidget):
         self.search = QLineEdit()
         use_themed_menu(self.search)
         self.search.setObjectName("search")
-        self.search.setPlaceholderText("Search the history by mod, plugin or program…")
+        self.search.setPlaceholderText(tr("Search the history by mod, plugin or program…"))
         self.search.setClearButtonEnabled(True)
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
@@ -77,13 +86,14 @@ class HistoryView(QWidget):
         self.profile_box.setObjectName("tool")
         self.profile_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.profile_box.setMinimumContentsLength(16)
-        self.profile_box.setToolTip("Show the changes of one profile (the whole instance's changes are always included)")
+        self.profile_box.setToolTip(tr("Show the changes of one profile (the whole instance's changes are always "
+                                       "included)"))
         self.profile_box.currentIndexChanged.connect(self._profile_chosen)
         top.addWidget(self.profile_box)
-        self.since_button = QPushButton("Since the last program ran")
+        self.since_button = QPushButton(tr("Since the last program ran"))
         self.since_button.setObjectName("tool")
         self.since_button.setCheckable(True)
-        self.since_button.setToolTip("Only the changes made after the last program MO2 started")
+        self.since_button.setToolTip(tr("Only the changes made after the last program MO2 started"))
         self.since_button.clicked.connect(self._since_clicked)
         top.addWidget(self.since_button)
         layout.addLayout(top)
@@ -98,16 +108,16 @@ class HistoryView(QWidget):
         for key, label, _kinds in history.GROUPS:
             button = QToolButton()
             button.setObjectName("kindChip")
-            button.setText(label)
+            button.setText(tr_known(_GROUP_LABELS[key]) if key in _GROUP_LABELS else label)
             button.setCheckable(True)
             button.setChecked(True)
             button.toggled.connect(lambda checked, key=key: self._kind_toggled(key, checked))
             self.kind_buttons[key] = button
             flow.addWidget(button)
         row.addWidget(holder, 1)
-        self.export_button = QPushButton("Export history…")
+        self.export_button = QPushButton(tr("Export history…"))
         self.export_button.setObjectName("tool")
-        self.export_button.setToolTip("Save what is listed as readable text or Markdown")
+        self.export_button.setToolTip(tr("Save what is listed as readable text or Markdown"))
         self.export_button.clicked.connect(lambda _checked=False: self.export())
         row.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(row)
@@ -145,7 +155,7 @@ class HistoryView(QWidget):
         self.tree.itemExpanded.connect(self._expanded)
         layout.addWidget(self.tree, 1)
 
-        self.more_button = QPushButton("Show more")
+        self.more_button = QPushButton(tr("Show more"))
         self.more_button.setObjectName("action")
         self.more_button.clicked.connect(lambda _checked=False: self._show_more())
         self.more_button.hide()
@@ -280,13 +290,15 @@ class HistoryView(QWidget):
         current = self._current_profile()
         if current and current not in profiles:
             profiles.append(current)
-        wanted = [(_ALL_PROFILES, "All profiles"), *[(name, name) for name in profiles]]
+        # Compared as shown (data and text), so the box is only rebuilt when a profile or the language changed.
+        wanted = [(_ALL_PROFILES, tr("All profiles")),
+                  *[(name, trf("Profile: {profile}", profile=name)) for name in profiles]]
         shown = [(self.profile_box.itemData(i), self.profile_box.itemText(i)) for i in range(self.profile_box.count())]
         self.profile_box.blockSignals(True)
         if shown != wanted:
             self.profile_box.clear()
             for data, text in wanted:
-                self.profile_box.addItem(f"Profile: {text}" if data != _ALL_PROFILES else text, data)
+                self.profile_box.addItem(text, data)
         index = self.profile_box.findData(self._profile_shown if self._profile_shown is not None else _ALL_PROFILES)
         self.profile_box.setCurrentIndex(max(0, index))
         self.profile_box.blockSignals(False)
@@ -297,8 +309,8 @@ class HistoryView(QWidget):
         self._render_profiles()
         self.since_button.setEnabled(self.has_runs or self.since_mode)
         self.since_button.setToolTip(
-            "Only the changes made after the last program MO2 started" if self.has_runs else
-            "No program has been started through MO2 since Companion began keeping this history")
+            tr("Only the changes made after the last program MO2 started") if self.has_runs else
+            tr("No program has been started through MO2 since Companion began keeping this history"))
         self.since_button.blockSignals(True)
         self.since_button.setChecked(self.since_mode)
         self.since_button.blockSignals(False)
@@ -307,10 +319,10 @@ class HistoryView(QWidget):
             button.setChecked(key in self.kinds)
             button.blockSignals(False)
         self.summary.setText(self._summary_text())
-        window.history_chip.setText(history.plural(self.total, "change"))
+        window.history_chip.setText(_changes(self.total))
         window.history_chip.setVisible(bool(self._instance_shown))
         if self._error:
-            self.empty.setText(f"Couldn't read the history ({self._error}).")
+            self.empty.setText(trf("Couldn't read the history ({error}).", error=self._error))
         else:
             self.empty.setText(self._empty_text())
         shown_empty = not self.entries
@@ -318,38 +330,47 @@ class HistoryView(QWidget):
         self.tree.setVisible(not shown_empty)
         remaining = self.total - len(self.entries)
         self.more_button.setVisible(remaining > 0)
-        self.more_button.setText(f"Show {min(_PAGE, remaining):,} older changes"
-                                 + (f" ({remaining:,} in all)" if remaining > _PAGE else ""))
+        self.more_button.setText(
+            # English says "changes" for every count (as before); the plural forms are for other languages.
+            trn(min(_PAGE, remaining), "Show {n:,} older changes ({total:,} in all)",
+                "Show {n:,} older changes ({total:,} in all)", total=remaining) if remaining > _PAGE else
+            trn(min(_PAGE, remaining), "Show {n:,} older changes", "Show {n:,} older changes"))
         self.export_button.setEnabled(bool(self.entries))
         self._render_tree()
 
     def _summary_text(self) -> str:
         if not self._instance_shown:
-            return "Which MO2 instance? Pick one from More ▸ MO2 instance."
-        where = f" in profile {self._profile_shown}" if self._profile_shown else ""
-        text = history.plural(self.total, "change") + where
+            return tr("Which MO2 instance? Pick one from More ▸ MO2 instance.")
+        text = (trn(self.total, "{n:,} change in profile {profile}", "{n:,} changes in profile {profile}",
+                    profile=self._profile_shown) if self._profile_shown else _changes(self.total))
         if self.since_mode and self.baseline is not None:
             moment = history.local(self.baseline["at"])
-            when = f"{history.date_text(moment, year=False)}, {history.clock(moment)}" if moment else ""
-            text += f", since {self.baseline['subject'] or 'a program'} started {when}"
+            when = (f"{history.date_text(moment, year=False, dates=fmt_date)}, {history.clock(moment, fmt_date)}"
+                    if moment else "")
+            subject = self.baseline["subject"]
+            # The stored name of an unnamed program is the English "A program": outside English the sentence
+            # without a name says it right (English keeps the stored word, as before).
+            named = bool(subject) and (subject != history.UNKNOWN_PROGRAM or language() == "en")
+            text += ", " + (trf("since {program} started {when}", program=subject, when=when)
+                            if named else trf("since a program started {when}", when=when))
         elif self.since_mode:
-            text += ", since the last program ran"
+            text += ", " + tr("since the last program ran")
         shown = len(self.entries)
         if shown < self.total:
-            text += f" (newest {shown:,} shown)"
+            text += " " + trf("(newest {count:,} shown)", count=shown)
         return text
 
     def _empty_text(self) -> str:
         if not self._instance_shown:
-            return "Choose an MO2 instance to see its history."
+            return tr("Choose an MO2 instance to see its history.")
         if self.since_mode and self.baseline is None:
-            return ("No program has been started through MO2 since Companion began keeping this history, so there is "
-                    "nothing to count from. Switch off “Since the last program ran” to see everything.")
+            return tr("No program has been started through MO2 since Companion began keeping this history, so there is "
+                      "nothing to count from. Switch off “Since the last program ran” to see everything.")
         if self.search.text().strip() or len(self.kinds) < len(history.GROUP_KEYS) or self.since_mode:
-            return "Nothing matches these filters."
-        return ("No changes recorded yet. Companion notes what happens to your list while MO2 runs (mods installed, "
-                "switched on or off or moved, plugins switched or moved, profiles, programs started through MO2), "
-                "and finds changes made while MO2 was closed the next time it starts.")
+            return tr("Nothing matches these filters.")
+        return tr("No changes recorded yet. Companion notes what happens to your list while MO2 runs (mods installed, "
+                  "switched on or off or moved, plugins switched or moved, profiles, programs started through MO2), "
+                  "and finds changes made while MO2 was closed the next time it starts.")
 
     def retheme(self) -> None:
         self._drawn_key = None
@@ -372,10 +393,10 @@ class HistoryView(QWidget):
         bold.setBold(True)
         faint = QBrush(colours["faint"])
         for day, group in history.by_day(self.entries):
-            label = history.day_label(day, today) if day != date.min else "Unknown date"
+            label = history.day_label(day, today, trf, fmt_date) if day != date.min else tr("Unknown date")
             heading = QTreeWidgetItem(self.tree)
             heading.setText(0, label)
-            heading.setText(1, history.plural(len(group), "change"))
+            heading.setText(1, _changes(len(group)))
             heading.setFont(0, bold)
             heading.setForeground(1, faint)
             heading.setData(0, _ROLE, (_DAY, 0))
@@ -389,10 +410,10 @@ class HistoryView(QWidget):
         colours = self._window._colours
         item = QTreeWidgetItem(parent)
         item.setData(0, _ROLE, (_ENTRY, entry["id"]))
-        item.setText(0, history.title(entry))
-        item.setText(1, history.detail(entry))
+        item.setText(0, history.title(entry, None, trf, trn, fmt_date))
+        item.setText(1, history.detail(entry, trf))
         moment = history.local(entry["at"])
-        item.setText(2, history.clock(moment) if moment is not None else "")
+        item.setText(2, history.clock(moment, fmt_date) if moment is not None else "")
         item.setForeground(1, faint)
         item.setForeground(2, faint)
         item.setToolTip(0, self._tooltip(entry))
@@ -412,15 +433,16 @@ class HistoryView(QWidget):
     @staticmethod
     def _tooltip(entry: dict[str, Any]) -> str:
         moment = history.local(entry["at"])
-        lines = [history.title(entry)]
+        lines = [history.title(entry, None, trf, trn, fmt_date)]
         if moment is not None:
-            lines.append(f"{history.date_text(moment)}, {history.clock(moment)}")
+            lines.append(f"{history.date_text(moment, dates=fmt_date)}, {history.clock(moment, fmt_date)}")
         if entry.get("offline"):
-            lines.append(history.FOUND_EXPLAIN.get(int(entry.get("found") or 1), history.FOUND_EXPLAIN[1]))
+            code = int(entry.get("found") or 1)
+            lines.append(history.found_explain(code if code in history.FOUND_EXPLAIN else 1, trf))
         if entry["kind"] == history.PROGRAM_RUN:
             lines.append(entry["detail"].get("path", ""))
         if entry["count"] > len(entry["items"]) > 0:
-            lines.append(f"Showing the first {len(entry['items']):,} of {entry['count']:,}.")
+            lines.append(trf("Showing the first {shown:,} of {count:,}.", shown=len(entry["items"]), count=entry["count"]))
         return "\n".join(line for line in lines if line)
 
     def _expanded(self, item: QTreeWidgetItem) -> None:
@@ -441,11 +463,12 @@ class HistoryView(QWidget):
                 row = QTreeWidgetItem(item)
                 row.setData(0, _ROLE, (_ITEM, entry["id"]))
                 row.setText(0, thing["name"])
-                row.setText(1, history.item_detail(entry["kind"], thing))
+                row.setText(1, history.item_detail(entry["kind"], thing, trf))
                 row.setForeground(1, faint)
             if entry["count"] > len(entry["items"]):
                 more = QTreeWidgetItem(item)
-                more.setText(0, f"… and {entry['count'] - len(entry['items']):,} more")
+                more.setText(0, "… " + trn(entry["count"] - len(entry["items"]), "and {n:,} more", "and {n:,} more",
+                                           "changes not listed"))
                 more.setForeground(0, faint)
         self.tree.setUpdatesEnabled(True)
 
@@ -485,10 +508,10 @@ class HistoryView(QWidget):
         if data and data[0] == _ENTRY:
             entry = next((e for e in self.entries if e["id"] == data[1]), None)
             if entry is not None and entry["kind"] == history.PROGRAM_RUN:
-                menu.addAction("Show only the changes after this run", lambda: self.since_run(entry["id"]))
+                menu.addAction(tr("Show only the changes after this run"), lambda: self.since_run(entry["id"]))
         if self.since_mode:
-            menu.addAction("Show everything again", lambda: self._since_clicked_off())
-        menu.addAction("Copy this line", lambda: QGuiApplication.clipboard().setText(
+            menu.addAction(tr("Show everything again"), lambda: self._since_clicked_off())
+        menu.addAction(tr("Copy this line"), lambda: QGuiApplication.clipboard().setText(
             "  ".join(text for text in (item.text(2), item.text(0), item.text(1)) if text)))
         with window._modal_scope():
             menu.exec(self.tree.viewport().mapToGlobal(position))
@@ -509,7 +532,7 @@ class HistoryView(QWidget):
             instance = self._instance()
             if not instance:
                 if not quiet:
-                    window._tell("information", "Choose an MO2 instance first.")
+                    window._tell("information", tr("Choose an MO2 instance first."))
                 return None
             profile = self._effective_profile()            # as the page does, also when it has not been drawn yet
             with EventStore(window._database) as store:
@@ -518,17 +541,19 @@ class HistoryView(QWidget):
                                              search=self.search.text(), since=since, limit=_EXPORT_LIMIT)
             if not entries:
                 if not quiet:
-                    window._tell("information", "There is nothing in the history to export with these filters.")
+                    window._tell("information", tr("There is nothing in the history to export with these filters."))
                 return None
             if path is None:
+                markdown_filter, text_filter = tr("Markdown (*.md)"), tr("Plain text (*.txt)")
                 with window._modal_scope():
                     path, selected = QFileDialog.getSaveFileName(
-                        window, "Export list history", "modlist-companion-list-history.md",
-                        "Markdown (*.md);;Plain text (*.txt)")
+                        window, tr("Export list history"), "modlist-companion-list-history.md",
+                        f"{markdown_filter};;{text_filter}")
                 if not path:
                     return None
                 if not Path(path).suffix:
-                    path += ".txt" if selected.startswith("Plain") else ".md"
+                    # Which filter was picked, told by the exact filter text this dialog was given (never by its words).
+                    path += ".txt" if selected == text_filter else ".md"
             target = Path(path)
             markdown = target.suffix.lower() in (".md", ".markdown")
             target.write_text(history.render_text(entries, self._heading(instance, profile), markdown=markdown),
@@ -536,10 +561,11 @@ class HistoryView(QWidget):
         except Exception as error:
             if quiet:
                 raise
-            window._tell("warning", f"Couldn't export: {error}")
+            window._tell("warning", trf("Couldn't export: {error}", error=error))
             return None
         if not quiet:
-            window._tell("information", f"Saved {history.plural(len(entries), 'change')} to {target}.")
+            window._tell("information", trn(len(entries), "Saved {n:,} change to {path}.", "Saved {n:,} changes to {path}.",
+                                            path=target))
         return len(entries)
 
     def _heading(self, instance: str, profile: str | None) -> str:

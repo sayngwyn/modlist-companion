@@ -30,8 +30,13 @@ from PyQt6.QtWidgets import (
 from ..core import compare_choices, export_choices, import_choices
 from ..core.choices_file import ChoicesFileError
 from ..core.file_origin import PLAIN_OPTION, OriginCache, plain_path_matches
+from ..core.file_origin import describe as origin_text
+from ..core.file_origin import detail as origin_detail
+from ..core.file_origin import shown_label
+from ..core.missed_patches import item_label
 from ..core.patch_alerts import join_names
 from ..core.storage import EventStore
+from ..i18n import tr, tr_known, trf, trn
 from . import model, theme
 from .compare_dialog import CompareDialog
 from .history_view import HistoryView
@@ -49,8 +54,11 @@ _ROLE = Qt.ItemDataRole.UserRole
 _FILES_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 _PATH_TAIL = 44  # characters of a path shown in a status column; the tooltip has all of it
 _ARCHIVE_TAIL = 30  # characters of an archive name shown on a row of a mod without installer options
-_FIRST_RUN_GUIDE = ("Install a mod and it shows up here with its FOMOD choices, or choose More > Scan existing mods… "
-                    "to record the mods you already have.")
+def _first_run_guide() -> str:
+    return tr("Install a mod and it shows up here with its FOMOD choices, or choose More > Scan existing mods… "
+              "to record the mods you already have.")
+# The note a "Not needed" click stores on its reminder (data: always English; shown translated).
+_DISMISSED_NOTE = "Not needed (from possible missed patches)"
 _FIT_ROWS = 5000  # rows Qt measures to fit the status and date columns (its default, 1,000, misses a long list's tail)
 _PLAIN_ROWS = 1000  # file rows made when a mod's "Files (N)" is opened; a mod can hold many more
 _SEARCH_DELAY_MS = 175
@@ -274,11 +282,11 @@ class _FilterChip(QToolButton):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        self.setToolTip(f"Show only mods with {model.STATUS_WORDS[kind]}. Click again to show all.")
+        self.setToolTip(model.status_tooltip(kind))
 
     def setText(self, text: str | None) -> None:  # noqa: N802 - Qt override
         super().setText((text or "").replace("&", "&&"))   # a count is never a mnemonic
-        self.setAccessibleName(f"Filter the list: {text}" if text else "")
+        self.setAccessibleName(trf("Filter the list: {chip}", chip=text) if text else "")
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt hook
         # Space already clicks a button; Enter does too, as it does on a chip someone tabbed to.
@@ -356,24 +364,25 @@ class ReminderDialog(QDialog):
 
     def __init__(self, parent: QWidget, target: str, existing: dict[str, Any] | None):
         super().__init__(parent)
-        self.setWindowTitle("Edit reminder" if existing else "Remind me")
+        self.setWindowTitle(tr("Edit reminder") if existing else tr("Remind me", "a dialog title"))
         self.action = ""
         layout = QVBoxLayout(self)
         layout.addWidget(_plain(target))
-        layout.addWidget(QLabel("Note to yourself (optional)"))
+        layout.addWidget(QLabel(tr("Note to yourself (optional)")))
         self.note = QPlainTextEdit((existing or {}).get("reason", ""))
         use_themed_menu(self.note)
-        self.note.setPlaceholderText("Install the Lanterns patch once Lanterns of Skyrim is in")
+        self.note.setPlaceholderText(tr("Install the Lanterns patch once Lanterns of Skyrim is in"))
         layout.addWidget(self.note)
         self.state = QComboBox()
-        for value, label in (("pending", "To do"), ("resolved", "Done"), ("dismissed", "Dismissed")):
+        for value, label in (("pending", tr("To do")), ("resolved", tr("Done", "a reminder's state")),
+                             ("dismissed", tr("Dismissed"))):
             self.state.addItem(label, value)
         self.state.setCurrentIndex(max(0, self.state.findData((existing or {}).get("state", "pending"))))
         self.state.setVisible(existing is not None)
         layout.addWidget(self.state)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         if existing is not None:
-            remove = buttons.addButton("Remove reminder", QDialogButtonBox.ButtonRole.DestructiveRole)
+            remove = buttons.addButton(tr("Remove reminder"), QDialogButtonBox.ButtonRole.DestructiveRole)
             remove.setObjectName("tool")
             remove.clicked.connect(lambda: self._finish("remove"))
         for role, name in ((QDialogButtonBox.StandardButton.Save, "tool"), (QDialogButtonBox.StandardButton.Cancel, "tool")):
@@ -386,7 +395,7 @@ class ReminderDialog(QDialog):
 
     def _finish(self, action: str) -> None:
         if len(self.note.toPlainText()) > 2000:
-            QMessageBox.warning(self, "Note too long", "Keep the note under 2000 characters.")
+            QMessageBox.warning(self, tr("Note too long"), tr("Keep the note under 2000 characters."))
             return
         self.action = action
         self.accept()
@@ -413,7 +422,7 @@ class LoggerWindow(QWidget):
         ``current_profile`` says which MO2 profile is in use (the "List history" page starts on it)."""
 
         super().__init__(None, Qt.WindowType.Window)
-        self.setWindowTitle("Modlist Companion" + (f" ({edition_label})" if edition_label else ""))
+        self.setWindowTitle("Modlist Companion" + (f" ({tr_known(edition_label)})" if edition_label else ""))
         self.setObjectName("fomodCompanion")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # lets the stylesheet's fade show
         # A size up from MO2's small default, so the history reads comfortably.
@@ -540,14 +549,15 @@ class LoggerWindow(QWidget):
         self.search = _named(QLineEdit(), "search")
         use_themed_menu(self.search)
         self._tint_placeholder()
-        self.search.setPlaceholderText("Search mods, pages, options and files…")
+        self.search.setPlaceholderText(tr("Search mods, pages, options and files…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _text: self._search_timer.start())
         bar.addWidget(self.search, 1)
         self.choice_buttons = QButtonGroup(self)
         segment = QHBoxLayout()
         segment.setSpacing(0)
-        choices = (("all", "All options"), ("picked", "Picked"), ("skipped", "Skipped"))
+        choices = (("all", tr("All options")), ("picked", tr("Picked", "a filter: options you picked")),
+                   ("skipped", tr("Skipped", "a filter: options you skipped")))
         for index, (value, label) in enumerate(choices):
             edge = "first" if index == 0 else "last" if index == len(choices) - 1 else "middle"
             button = _named(QToolButton(), "segment", edge=edge)
@@ -561,18 +571,18 @@ class LoggerWindow(QWidget):
         self.choice_buttons.buttonClicked.connect(self._choices_changed)
         # Hides the mods installed without installer options; remembered like the theme.
         self.installers_only = _named(QToolButton(), "segment", edge="only")
-        self.installers_only.setText("Installers only")
+        self.installers_only.setText(tr("Installers only"))
         self.installers_only.setCheckable(True)
         self.installers_only.setChecked(self.state.installers_only)
-        self.installers_only.setToolTip("Hide mods installed without installer options (plain zips and folders)")
+        self.installers_only.setToolTip(tr("Hide mods installed without installer options (plain zips and folders)"))
         self.installers_only.toggled.connect(self._installers_only_changed)
         bar.addWidget(self.installers_only)
         self.sort = _named(QComboBox(), "tool")
-        for value, label in (("newest", "Newest first"), ("oldest", "Oldest first"), ("name", "By name")):
+        for value, label in (("newest", tr("Newest first")), ("oldest", tr("Oldest first")), ("name", tr("By name"))):
             self.sort.addItem(label, value)
         self.sort.currentIndexChanged.connect(self._sort_changed)
         bar.addWidget(self.sort)
-        self.toggle_all = _named(QPushButton("Expand all"), "tool")
+        self.toggle_all = _named(QPushButton(tr("Expand all")), "tool")
         self.toggle_all.clicked.connect(self._toggle_all)
         bar.addWidget(self.toggle_all)
         page_layout.addLayout(bar)
@@ -584,12 +594,12 @@ class LoggerWindow(QWidget):
         hint_row.setSpacing(8)
         self.scan_hint_label = _named(_plain("", wrap=True), "hint")
         hint_row.addWidget(self.scan_hint_label, 1)
-        self.scan_hint_scan = _named(QPushButton("Scan now"), "action", primary=True)  # the one primary action of the hint
+        self.scan_hint_scan = _named(QPushButton(tr("Scan now")), "action", primary=True)  # the hint's primary action
         self.scan_hint_scan.clicked.connect(lambda _checked=False: self.scan_existing())
-        self.scan_hint_later = _named(QPushButton("Not now"), "action")
-        self.scan_hint_later.setToolTip("Hide this until MO2 is started again")
+        self.scan_hint_later = _named(QPushButton(tr("Not now", "a button: hide the hint for now")), "action")
+        self.scan_hint_later.setToolTip(tr("Hide this until MO2 is started again"))
         self.scan_hint_later.clicked.connect(lambda _checked=False: self._dismiss_scan_hint(forever=False))
-        self.scan_hint_never = _named(QPushButton("Don't show again"), "action")
+        self.scan_hint_never = _named(QPushButton(tr("Don't show again")), "action")
         self.scan_hint_never.clicked.connect(lambda _checked=False: self._dismiss_scan_hint(forever=True))
         hint_row.addWidget(self.scan_hint_scan)
         hint_row.addWidget(self.scan_hint_later)
@@ -642,19 +652,21 @@ class LoggerWindow(QWidget):
         self.side.setContentsMargins(0, 0, 4, 0)
         self.side.setSpacing(10)
         self.missed_box, self.missed_list, self.missed_count = self._section(
-            "Possible missed patches", "Skipped options that look like patches for mods you use. Worth a look, not proof.", "missed")
+            tr("Possible missed patches"),
+            tr("Skipped options that look like patches for mods you use. Worth a look, not proof."), "missed")
         self.masters_box, self.masters_list, self.masters_count = self._section(
-            "Missing masters", "Installed, but a plugin can't load: a master it needs isn't installed.", "masters")
+            tr("Missing masters"), tr("Installed, but a plugin can't load: a master it needs isn't installed."),
+            "masters")
         self.off_box, self.off_list, self.off_count = self._section(
-            "Present but plugin disabled", "Installed, but a plugin it needs or adds is switched off.", "off")
+            tr("Present but plugin disabled"), tr("Installed, but a plugin it needs or adds is switched off."), "off")
         self.changes_box, self.changes_list, self.changes_count = self._section(
-            "Changed installers", "Mods you updated or reinstalled whose installer now offers something different.",
-            "changes")
-        self.review_box, self.review_list, self.review_count = self._section("To revisit", "", "revisit")
+            tr("Changed installers"),
+            tr("Mods you updated or reinstalled whose installer now offers something different."), "changes")
+        self.review_box, self.review_list, self.review_count = self._section(tr("To revisit"), "", "revisit")
         self.cross_box, self.cross_list, self.cross_count = self._section(
-            "Cross-patches", "Options that several of your installers offer.", "cross")
+            tr("Cross-patches"), tr("Options that several of your installers offer."), "cross")
         self.problem_box, self.problem_list, _count = self._section(
-            "Problems", "These event files couldn't be read.", "missed", key="problems")
+            tr("Problems"), tr("These event files couldn't be read."), "missed", key="problems")
         self.side.addStretch(1)
         side.setWidget(holder)
         splitter.addWidget(side)
@@ -678,15 +690,15 @@ class LoggerWindow(QWidget):
         row.setSpacing(0)
         self.page_buttons = QButtonGroup(self)
         self.page_button: dict[str, QToolButton] = {}
-        pages = (("installers", "Installers"), ("history", "List history"))
+        pages = (("installers", tr("Installers")), ("history", tr("List history")))
         for index, (value, label) in enumerate(pages):
             button = _named(QToolButton(), "segment", edge="first" if index == 0 else "last")
             button.setText(label)
             button.setCheckable(True)
             button.setChecked(index == 0)
-            button.setToolTip("Every FOMOD and plain install, with what you picked" if value == "installers" else
-                              "What changed in your list, and when: installs, mods and plugins switched or moved, "
-                              "profiles, programs started through MO2")
+            button.setToolTip(tr("Every FOMOD and plain install, with what you picked") if value == "installers" else
+                              tr("What changed in your list, and when: installs, mods and plugins switched or moved, "
+                                 "profiles, programs started through MO2"))
             button.clicked.connect(lambda _checked=False, value=value: self.show_page(value))
             self.page_buttons.addButton(button)
             self.page_button[value] = button
@@ -712,12 +724,12 @@ class LoggerWindow(QWidget):
 
     def _theme_button(self) -> QToolButton:
         button = _named(QToolButton(), "tool")
-        button.setToolTip("The sayngwyn colours, a light or dark window, or match MO2's theme")
+        button.setToolTip(tr("The sayngwyn colours, a light or dark window, or match MO2's theme"))
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(button)
         self._theme_actions = {}
         for mode in theme.MODES:
-            action = menu.addAction(theme.MODE_LABELS[mode])
+            action = menu.addAction(theme.mode_label(mode))
             action.setCheckable(True)
             action.triggered.connect(lambda _checked=False, value=mode: self.set_theme_mode(value))
             self._theme_actions[mode] = action
@@ -727,7 +739,7 @@ class LoggerWindow(QWidget):
         return button
 
     def _update_theme_button(self) -> None:
-        self.theme_button.setText(f"Theme: {theme.MODE_LABELS[self._theme_mode]}  ▾")
+        self.theme_button.setText(trf("Theme: {theme}", theme=theme.mode_label(self._theme_mode)) + "  ▾")
         for mode, action in self._theme_actions.items():
             action.setChecked(mode == self._theme_mode)
 
@@ -783,35 +795,35 @@ class LoggerWindow(QWidget):
 
     def _more_button(self) -> QToolButton:
         more = _named(QToolButton(), "tool")
-        more.setText("More  ▾")
+        more.setText(tr("More", "the window's menu button") + "  ▾")
         more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(more)
-        self.history_action = QAction("Show every install (history)", menu)
+        self.history_action = QAction(tr("Show every install (history)"), menu)
         self.history_action.setCheckable(True)
         self.history_action.toggled.connect(self._view_changed)
         menu.addAction(self.history_action)
-        self.hidden_action = QAction("Show hidden mods", menu)
+        self.hidden_action = QAction(tr("Show hidden mods"), menu)
         self.hidden_action.setCheckable(True)
         self.hidden_action.toggled.connect(self._hidden_changed)
         menu.addAction(self.hidden_action)
-        self.instance_menu = menu.addMenu("MO2 instance")
+        self.instance_menu = menu.addMenu(tr("MO2 instance"))
         menu.addSeparator()
-        menu.addAction("Which option installed…?", self.which_option)
-        menu.addAction("Compare choices…", self.compare_choices)
+        menu.addAction(tr("Which option installed…?"), self.which_option)
+        menu.addAction(tr("Compare choices…"), self.compare_choices)
         if self._scanner is not None:
-            self.scan_action = menu.addAction("Scan existing mods…", self.scan_existing)
+            self.scan_action = menu.addAction(tr("Scan existing mods…"), self.scan_existing)
         menu.addSeparator()
-        menu.addAction("Export install guide…", self.export_install_guide)
-        menu.addAction("Export choices file…", self.export_choices_file)
-        menu.addAction("Export history…", self.export_history)
-        menu.addAction("Export list history…", self._export_list_history)
+        menu.addAction(tr("Export install guide…"), self.export_install_guide)
+        menu.addAction(tr("Export choices file…"), self.export_choices_file)
+        menu.addAction(tr("Export history…"), self.export_history)
+        menu.addAction(tr("Export list history…"), self._export_list_history)
         menu.addSeparator()
         if self._can_import:
-            menu.addAction("Import choices file…", self.import_choices_file)
-            self.remove_imported_action = menu.addAction("Remove imported choices", self.remove_imported_choices)
+            menu.addAction(tr("Import choices file…"), self.import_choices_file)
+            self.remove_imported_action = menu.addAction(tr("Remove imported choices"), self.remove_imported_choices)
             menu.aboutToShow.connect(self._update_import_actions)
             menu.addSeparator()
-        menu.addAction("Refresh", lambda: self.refresh(force=True))
+        menu.addAction(tr("Refresh"), lambda: self.refresh(force=True))
         more.setMenu(menu)
         return more
 
@@ -829,8 +841,8 @@ class LoggerWindow(QWidget):
         arrow = _named(QToolButton(), "sectionFold")
         arrow.setAutoRaise(True)
         arrow.setCheckable(True)
-        arrow.setToolTip(f"Fold or unfold “{title}”")
-        arrow.setAccessibleName(f"Fold {title}")
+        arrow.setToolTip(trf("Fold or unfold “{section}”", section=title))
+        arrow.setAccessibleName(trf("Fold {section}", section=title))
         heading.addWidget(arrow, 0, Qt.AlignmentFlag.AlignTop)
         name = _named(_ClickLabel(title, arrow.toggle), "sectionTitle")
         name.setWordWrap(True)
@@ -984,7 +996,7 @@ class LoggerWindow(QWidget):
                 result = action(store)
         except Exception as error:
             with self._modal_scope():
-                QMessageBox.warning(self, "Modlist Companion", f"{failure}: {error}")
+                QMessageBox.warning(self, "Modlist Companion", trf("{failure}: {error}", failure=failure, error=error))
             return None
         if self._on_changed is not None:
             self._on_changed()
@@ -1050,17 +1062,17 @@ class LoggerWindow(QWidget):
 
     def _render(self) -> None:
         self.error_label.setVisible(bool(self.snapshot.error))
-        self.error_label.setText(f"Couldn't read the Modlist Companion database ({self.snapshot.error})."
-                                 if self.snapshot.error else "")
+        self.error_label.setText(trf("Couldn't read the Modlist Companion database ({error}).",
+                                     error=self.snapshot.error) if self.snapshot.error else "")
         # A chip that is gone (nothing has that status any more) can't be clicked to clear its filter: clear it.
         if model.stale_status(self.snapshot, self.state):
             self._set_status_filter("")
-        count, extra, alert = model.summary(self.snapshot, self.state,
-                                            len(model.visible_events(self.snapshot, self.state)))
-        self.summary_label.setText(" · ".join([count, *(part for part in extra if "revisit" not in part)]))
+        # The reminder count has its own chip; it is told apart by its place, never by its words.
+        count, extra, revisit, alert = model.summary_parts(self.snapshot, self.state,
+                                                           len(model.visible_events(self.snapshot, self.state)))
+        self.summary_label.setText(" · ".join([count, *extra]))
         self.missed_chip.setText(alert)
         self.missed_chip.setVisible(bool(alert))
-        revisit = next((part for part in extra if "revisit" in part), "")
         self.revisit_chip.setText(revisit)
         self.revisit_chip.setVisible(bool(revisit))
         self._render_instances()
@@ -1135,7 +1147,7 @@ class LoggerWindow(QWidget):
         if instances != self._drawn_instances:
             self._drawn_instances = instances
             self.instance_menu.clear()
-            for instance_id, label in [("", "All instances")] + instances:
+            for instance_id, label in [("", tr("All instances"))] + instances:
                 action = self.instance_menu.addAction(label.replace("&", "&&"))
                 action.setCheckable(True)
                 action.setData(instance_id)
@@ -1158,7 +1170,7 @@ class LoggerWindow(QWidget):
         for event in shown:
             item = QTreeWidgetItem(self.tree)
             item.setData(0, _ROLE, (_EVENT, event["event_id"], ""))
-            item.setText(0, event["mod"]["name"] or "Unnamed mod")
+            item.setText(0, event["mod"]["name"] or tr("Unnamed mod"))
             # Status, most important first: what needs attention, then facts.
             status, colour = [], "faint"
             states = [state for key, state in missed.items() if key[0] == event["event_id"]]
@@ -1166,37 +1178,39 @@ class LoggerWindow(QWidget):
             broken = states.count("missing-masters")
             switched_off = len(states) - misses - broken
             if misses:
-                status.append("⚠ " + model.plural(misses, "missed patch", "missed patches"))
+                status.append("⚠ " + trn(misses, "{n} missed patch", "{n} missed patches"))
                 colour = "missed"
             if broken:
-                status.append("● " + model.plural(broken, "plugin can't load", "plugins can't load"))
+                status.append("● " + trn(broken, "{n} plugin can't load", "{n} plugins can't load"))
                 colour = colour if misses else "masters"
             if switched_off:
-                status.append("● " + model.plural(switched_off, "plugin", "plugins") + " switched off")
+                status.append("● " + trn(switched_off, "{n} plugin switched off", "{n} plugins switched off"))
                 colour = colour if misses or broken else "off"
             if "revisit" in attention.get(event["event_id"], ()):     # any pending reminder, as the chip counts
-                status.append("Reminder set")
+                status.append(tr("Reminder set"))
                 colour = "missed" if misses else "mark"
             plain = model.is_plain(event)
             if plain:
                 # Quiet: nothing to pick, so nothing asks for attention; the archive says where it came from.
-                status.append("no installer options")
+                status.append(tr("no installer options"))
                 if event["source"].get("archive"):
                     status.append(_short(event["source"]["archive"], _ARCHIVE_TAIL))
             note = self._change_lookup(event["event_id"])
             if note:
                 if note["change"]["changed"]:
                     added = len(note["change"]["added"])
-                    status.append(f"+{added} new" if added else "installer changed")
+                    status.append(trn(added, "+{n} new", "+{n} new", "new options") if added
+                                  else tr("installer changed"))
                 picks = model.picks_text(note["change"])
                 if picks:
                     status.append(picks)
                 colour = "accent" if colour == "faint" else colour
             hits = model.match_count(event, query, self.snapshot.file_hits)
             if hits:
-                status.append(model.plural(hits, "match", "matches"))
-            for flag, word in ((event["source"].get("reinstallation"), "Reinstall"),
-                               (event.get("hidden"), "Hidden"), (event.get("removed_at"), "Removed")):
+                status.append(trn(hits, "{n} match", "{n} matches", "search matches"))
+            for flag, word in ((event["source"].get("reinstallation"), tr("Reinstall", "a row's status")),
+                               (event.get("hidden"), tr("Hidden", "a row's status")),
+                               (event.get("removed_at"), tr("Removed", "a row's status"))):
                 if flag:
                     status.append(word)
             # Which of this instance's profiles have the mod enabled: the tooltip says, and a mod that
@@ -1204,30 +1218,31 @@ class LoggerWindow(QWidget):
             in_profiles = (compare_choices.profiles_of(self._profile_data, event["mod"]["name"])
                            if here and event["instance"]["id"] == here and not event.get("removed_at") else None)
             if in_profiles is not None and not in_profiles:
-                status.append("in no profile")
+                status.append(tr("in no profile"))
             item.setText(1, "  ·  ".join(status))
             item.setForeground(1, QBrush(self._colours[colour]))
             item.setText(2, " · ".join(part for part in (event["mod"].get("version"),
                                                           model.format_date(event["completed_at"])) if part))
             item.setForeground(2, QBrush(self._colours["faint"]))
-            details = [f"Installed {model.format_date(event['completed_at'])}"]
+            details = [trf("Installed {date}", date=model.format_date(event["completed_at"]))]
             if event["source"].get("archive"):
                 details.append(event["source"]["archive"])
             if plain:
                 count = event["plain"].get("file_count", 0)
-                details.append("Not installed through a logged installer: there are no installer options to show.")
+                details.append(tr("Not installed through a logged installer: there are no installer options to show."))
                 if event["mod"].get("nexus_id", 0) > 0:
-                    details.append(f"Nexus ID {event['mod']['nexus_id']}")
-                details.append(f"{count:,}{'+' if event['plain'].get('files_truncated') else ''} "
-                               f"file{'' if count == 1 else 's'} recorded")
+                    details.append(trf("Nexus ID {id}", id=event["mod"]["nexus_id"]))
+                details.append(trn(count, "{n:,}+ file recorded", "{n:,}+ files recorded")
+                               if event["plain"].get("files_truncated") else
+                               trn(count, "{n:,} file recorded", "{n:,} files recorded"))
             if note and note["change"]["picks_changed"]:
-                details.append("Picks changed since the previous install: "
-                               + model.picks_text(note["change"]) + ".")
+                details.append(trf("Picks changed since the previous install: {changes}.",
+                                   changes=model.picks_text(note["change"])))
             if len(self.snapshot.instances) > 1:
                 details.append(event["instance"].get("label", ""))
             if in_profiles is not None:
-                details.append("Enabled in profiles: " + ", ".join(in_profiles) if in_profiles
-                               else "Not enabled in any profile.")
+                details.append(trf("Enabled in profiles: {profiles}", profiles=", ".join(in_profiles)) if in_profiles
+                               else tr("Not enabled in any profile."))
             item.setToolTip(0, "\n".join(details))
             bold = item.font(0)
             bold.setBold(True)
@@ -1247,15 +1262,16 @@ class LoggerWindow(QWidget):
             if model.empty_filter_message(self.snapshot, self.state):
                 message = model.empty_filter_message(self.snapshot, self.state)
             elif query.strip():
-                message = f"Nothing matches “{query.strip()}”. Try a shorter word, or turn on Show hidden mods under More."
+                message = trf("Nothing matches “{query}”. Try a shorter word, or turn on Show hidden mods under More.",
+                              query=query.strip())
             elif self.state.view == "current" and not self.state.include_hidden:
                 first_run = True
-                message = "No mods logged yet. " + _FIRST_RUN_GUIDE
+                message = tr("No mods logged yet.") + " " + _first_run_guide()
             else:
-                message = "Nothing to show."
+                message = tr("Nothing to show.")
             # The sayngwyn theme gives the first run its branded message; otherwise (or without the font) a plain row.
             if first_run and self._theme_mode == "sayngwyn":
-                branded = self.empty_state.present("No mods logged yet.", _FIRST_RUN_GUIDE)
+                branded = self.empty_state.present(tr("No mods logged yet."), _first_run_guide())
             if not branded:
                 QTreeWidgetItem(self.tree, [message])
         if not branded:
@@ -1279,16 +1295,16 @@ class LoggerWindow(QWidget):
             shown = self._add_choices(item, event, only_matches=False)
             searching = False
         if not shown and not automatic:
-            message = ("Nothing was picked in this installer." if self.state.choices == "picked"
-                       else "No options to show with this filter.")
+            message = (tr("Nothing was picked in this installer.") if self.state.choices == "picked"
+                       else tr("No options to show with this filter."))
             empty = QTreeWidgetItem(item, [message])
             empty.setForeground(0, QBrush(self._colours["faint"]))
         total = sum(len(group["options"]) for step in event["steps"] for group in step["groups"])
         if searching and shown < total:
-            more = QTreeWidgetItem(item, ["Show all options in this installer"])
+            more = QTreeWidgetItem(item, [tr("Show all options in this installer")])
             more.setData(0, _ROLE, (_SHOW_ALL, event["event_id"], ""))
             more.setForeground(0, QBrush(self._colours["mark"]))
-            more.setToolTip(0, "Click to show every option, not only the matches")
+            more.setToolTip(0, tr("Click to show every option, not only the matches"))
 
     def _populate_plain(self, item: QTreeWidgetItem, event: dict[str, Any]) -> None:
         """What is known about a mod that was not installed through a logged installer: where it came from, its
@@ -1296,23 +1312,24 @@ class LoggerWindow(QWidget):
 
         faint = QBrush(self._colours["faint"])
         plain = event["plain"]
-        note = QTreeWidgetItem(item, ["Not installed through a logged installer, so there are no options to show."])
+        note = QTreeWidgetItem(item, [tr("Not installed through a logged installer, so there are no options to show.")])
         note.setForeground(0, faint)
-        note.setToolTip(0, "Companion saw this mod's folder, not an installer's choices: the plugins and files below "
-                           "are what it found. The version and archive are on the row.")
+        note.setToolTip(0, tr("Companion saw this mod's folder, not an installer's choices: the plugins and files "
+                              "below are what it found. The version and archive are on the row."))
         for plugin in plain.get("plugins", [])[:20]:
             masters = plugin.get("masters")
-            row = QTreeWidgetItem(item, [f"Plugin: {plugin['name']}"])
-            row.setText(1, ("needs " + ", ".join(masters)) if masters else "")
+            row = QTreeWidgetItem(item, [trf("Plugin: {plugin}", plugin=plugin["name"])])
+            row.setText(1, trf("needs {masters}", masters=", ".join(masters)) if masters else "")
             row.setForeground(0, faint)
             row.setForeground(1, faint)
         count = plain.get("file_count", 0)
         if count:
             more = "+" if plain.get("files_truncated") else ""
-            holder = QTreeWidgetItem(item, [f"Files ({count:,}{more})"])
+            holder = QTreeWidgetItem(item, [trf("Files ({count:,}{more})", count=count, more=more)])
             holder.setData(0, _FILES_ROLE, (event["event_id"], ""))
             holder.setForeground(0, faint)
-            holder.setToolTip(0, "The files in this mod's folder." + (" The list was cut short." if more else ""))
+            holder.setToolTip(0, tr("The files in this mod's folder. The list was cut short.") if more
+                              else tr("The files in this mod's folder."))
             QTreeWidgetItem(holder, ["…"]).setData(0, _ROLE, (_PLACEHOLDER, "", ""))
             if (event["event_id"], PLAIN_OPTION) in self.snapshot.file_hits:
                 self._fill_files(holder)         # a file search found this mod: show the files
@@ -1337,10 +1354,11 @@ class LoggerWindow(QWidget):
                 if step_item is None:
                     step_item = QTreeWidgetItem(parent)
                     hidden_page = step.get("visible") is False
-                    step_item.setText(0, (step.get("name") or "Page") + (" · page skipped by the installer" if hidden_page else ""))
+                    step_item.setText(0, (step.get("name") or tr("Page", "an installer page"))
+                                      + (" · " + tr("page skipped by the installer") if hidden_page else ""))
                     step_item.setForeground(0, QBrush(self._colours["faint"]))
                     step_item.setExpanded(not hidden_page or only_matches)
-                group_item = QTreeWidgetItem(step_item, [group.get("name") or "Options"])
+                group_item = QTreeWidgetItem(step_item, [group.get("name") or tr("Options", "an installer group")])
                 bold = group_item.font(0)
                 bold.setBold(True)
                 group_item.setFont(0, bold)
@@ -1358,7 +1376,7 @@ class LoggerWindow(QWidget):
             # Removed from a page or group that no longer exists: listed once at the end.
             orphans = [gone for key, items in note["removed"].items() if key not in listed for gone in items]
             if orphans:
-                holder = QTreeWidgetItem(parent, ["No longer in the installer"])
+                holder = QTreeWidgetItem(parent, [tr("No longer in the installer")])
                 holder.setForeground(0, QBrush(self._colours["faint"]))
                 holder.setExpanded(True)
                 for gone in orphans:
@@ -1372,67 +1390,70 @@ class LoggerWindow(QWidget):
                  if event_id == event["event_id"] and match["automatic"]]
         if not found:
             return 0
-        holder = QTreeWidgetItem(parent, ["Installed automatically by the installer"])
+        holder = QTreeWidgetItem(parent, [tr("Installed automatically by the installer")])
         holder.setForeground(0, QBrush(self._colours["faint"]))
         holder.setExpanded(True)
         for match in found:
-            row = QTreeWidgetItem(holder, [f"{'✓' if match['picked'] else '○'}  {match['option']}",
+            row = QTreeWidgetItem(holder, [f"{'✓' if match['picked'] else '○'}  {shown_label(match['option'], trf)}",
                                            self._origin_status(match)])
             row.setForeground(0, QBrush(self._colours["picked" if match["picked"] else "faint"]))
             row.setForeground(1, QBrush(self._colours["picked" if match["picked"] else "faint"]))
             row.setBackground(0, QBrush(self._colours["hit"]))
-            row.setToolTip(0, f"{match['text']}\n{match['detail']}")
+            row.setToolTip(0, f"{origin_text(match, trf)}\n{origin_detail(match, trf)}")
         return len(found)
 
     def _origin_status(self, match: dict[str, Any]) -> str:
         """"installs Textures/Landscape/Peak.dds", shortened from the left, and whether it wins when picked options
         write the same path."""
 
-        path = match["path"] or "the mod folder"
+        path = match["path"] or tr("the mod folder")
         if match.get("plain"):
-            return "has " + (path if len(path) <= _PATH_TAIL else "…" + path[-(_PATH_TAIL - 1):])
+            return trf("has {path}", path=path if len(path) <= _PATH_TAIL else "…" + path[-(_PATH_TAIL - 1):])
         if match["folder"] or match["how"] == "folder":
             path = (path + "/…") if match["path"] else path
         if len(path) > _PATH_TAIL:
             path = "…" + path[-(_PATH_TAIL - 1):]
-        text = f"installs {path}"
+        text = trf("installs {path}", path=path)
         if match["contested"]:
-            text += " · wins" if match["winner"] else " · overwritten"
+            text += " · " + (tr("wins", "a file wins over others") if match["winner"]
+                             else tr("overwritten", "a file another option overwrites"))
         return text
 
     def _removed_item(self, parent: QTreeWidgetItem, change: dict[str, Any], gone: dict[str, Any], *,
                       where: bool = False) -> None:
         """A faint row for an option the previous install had and this one doesn't: nothing to click."""
 
-        label = gone.get("name") or "Unnamed option"
+        label = gone.get("name") or tr("Unnamed option")
         if where:
             label = " › ".join(part for part in (gone.get("step_name"), gone.get("group_name"), label) if part)
-        item = QTreeWidgetItem(parent, [f"–  {label}", "removed in this version"])
+        item = QTreeWidgetItem(parent, [f"–  {label}", tr("removed in this version")])
         item.setFlags(Qt.ItemFlag.ItemIsEnabled)
         for column in (0, 1):
             item.setForeground(column, QBrush(self._colours["faint"]))
-        was = f" (version {change['old_version']})" if change.get("old_version") else ""
-        item.setToolTip(0, f"This option was in the previous install{was} and is not offered any more."
-                           + (" You had picked it." if gone.get("selected") else ""))
+        tip = (trf("This option was in the previous install (version {version}) and is not offered any more.",
+                   version=change["old_version"]) if change.get("old_version")
+               else tr("This option was in the previous install and is not offered any more."))
+        item.setToolTip(0, tip + (" " + tr("You had picked it.") if gone.get("selected") else ""))
 
     def _option_item(self, parent: QTreeWidgetItem, event: dict[str, Any], step: dict[str, Any],
                      group: dict[str, Any], option: dict[str, Any]) -> None:
         picked = option.get("selected") is True
         unavailable = option.get("enabled") is False or step.get("visible") is False
-        item = QTreeWidgetItem(parent, [f"{'✓' if picked else '○'}  {option.get('name') or 'Unnamed option'}"])
+        item = QTreeWidgetItem(parent, [f"{'✓' if picked else '○'}  {option.get('name') or tr('Unnamed option')}"])
         item.setData(0, _ROLE, (_OPTION, event["event_id"], option["id"]))
         status, colour = [], "faint"
         missed_state = self._missed_keys().get((event["event_id"], option["id"]))
         if missed_state == "missing":
-            status.append("⚠ possible missed patch")
+            status.append("⚠ " + tr("possible missed patch"))
             colour = "missed"
             item.setForeground(0, QBrush(self._colours["missed"]))
         elif missed_state == "missing-masters":
-            status.append("● can't load: missing master")
+            status.append("● " + tr("can't load: missing master"))
             colour = "masters"
             item.setForeground(0, QBrush(self._colours["masters"]))
         elif missed_state:
-            status.append("● plugin switched off" if missed_state == "picked-disabled" else "● present but disabled")
+            status.append("● " + (tr("plugin switched off") if missed_state == "picked-disabled"
+                                  else tr("present but disabled")))
             colour = "off"
             item.setForeground(0, QBrush(self._colours["off"]))
         elif picked:
@@ -1444,31 +1465,32 @@ class LoggerWindow(QWidget):
             added, renamed = note["added"].get(option["id"]), note["renamed"].get(option["id"])
             if added or renamed:
                 if added:
-                    status.insert(0, "+ new patch" if added.get("patch") else "+ new")
+                    status.insert(0, "+ " + (tr("new patch") if added.get("patch") else tr("new", "a new option")))
                 else:
                     was = renamed["old_name"] if len(renamed["old_name"]) <= 28 else renamed["old_name"][:27] + "…"
-                    status.insert(0, f"~ was “{was}”" + ("  ·  + new patch" if renamed.get("patch") else ""))
-                    item.setToolTip(0, f"Called “{renamed['old_name']}” in the previous install.")
+                    status.insert(0, "~ " + trf("was “{name}”", name=was)
+                                  + ("  ·  + " + tr("new patch") if renamed.get("patch") else ""))
+                    item.setToolTip(0, trf("Called “{name}” in the previous install.", name=renamed["old_name"]))
                 colour = "accent" if colour == "faint" else colour
             # What you did differently from the install before: green for a new pick, the accent for a dropped one.
             newly, dropped = note["picked"].get(option["id"]), note["unpicked"].get(option["id"])
             if newly or dropped:
-                status.insert(1 if added or renamed else 0, "newly picked" if newly else "was picked")
-                tip = ("You didn't pick this in the previous install." if newly
-                       else "You picked this in the previous install; you didn't this time.")
+                status.insert(1 if added or renamed else 0, tr("newly picked") if newly else tr("was picked"))
+                tip = (tr("You didn't pick this in the previous install.") if newly
+                       else tr("You picked this in the previous install; you didn't this time."))
                 item.setToolTip(0, f"{item.toolTip(0)}\n{tip}" if item.toolTip(0) else tip)
                 colour = ("picked" if newly else "accent") if colour == "faint" else colour
         if (event["event_id"], option["id"]) in self._alerted():
-            status.insert(0, "just installed")   # the mod this patch is made for
+            status.insert(0, tr("just installed"))   # the mod this patch is made for
         if option.get("enabled") is False and step.get("visible") is not False:
-            status.append("picked (marked unavailable)" if picked else "not available")
+            status.append(tr("picked (marked unavailable)") if picked else tr("not available"))
         if model.pending_review(self.snapshot.reviews, event["event_id"], option["id"]):
-            status.append("Reminder set")
+            status.append(tr("Reminder set"))
             colour = colour if colour in ("missed", "off", "masters") else "mark"
         origin = self.snapshot.file_hits.get((event["event_id"], option["id"]))
         if origin:
             status.insert(0, self._origin_status(origin))
-            tip = f"{origin['text']}\n{origin['detail']}"
+            tip = f"{origin_text(origin, trf)}\n{origin_detail(origin, trf)}"
             item.setToolTip(0, f"{item.toolTip(0)}\n{tip}" if item.toolTip(0) else tip)
             colour = "picked" if origin["picked"] and colour == "faint" else colour
         item.setText(1, "  ·  ".join(status))
@@ -1479,11 +1501,11 @@ class LoggerWindow(QWidget):
         if isinstance(files, list) and files:
             # What the installer's XML says this option installs; the rows are made when it is opened.
             more = "+" if option.get("files_truncated") else ""
-            holder = QTreeWidgetItem(item, [f"Files ({len(files):,}{more})"])
+            holder = QTreeWidgetItem(item, [trf("Files ({count:,}{more})", count=len(files), more=more)])
             holder.setData(0, _FILES_ROLE, (event["event_id"], option["id"]))
             holder.setForeground(0, QBrush(self._colours["faint"]))
-            holder.setToolTip(0, "What this option installs, as the installer defines it." + (
-                " The list was cut short." if more else ""))
+            holder.setToolTip(0, tr("What this option installs, as the installer defines it. The list was cut short.")
+                              if more else tr("What this option installs, as the installer defines it."))
             QTreeWidgetItem(holder, ["…"]).setData(0, _ROLE, (_PLACEHOLDER, "", ""))
 
     def _fill_files(self, holder: QTreeWidgetItem) -> None:
@@ -1508,15 +1530,16 @@ class LoggerWindow(QWidget):
             folder = entry.get("kind") == "folder"
             resolved = entry.get("resolved", "")
             if entry.get("escapes"):
-                text = f"(outside the mod folder) {entry.get('destination', '')}"
+                text = trf("(outside the mod folder) {path}", path=entry.get("destination", ""))
             else:
-                text = (resolved + "/…") if folder and resolved else "(the mod folder)/…" if folder else resolved
+                text = (resolved + "/…") if folder and resolved else tr("(the mod folder)") + "/…" if folder else resolved
             row = QTreeWidgetItem(holder, [text])
-            notes = [part for part in ("folder" if folder else "",
-                                       f"priority {entry['priority']}" if entry.get("priority") else "") if part]
+            notes = [part for part in (tr("folder", "a file row is a folder") if folder else "",
+                                       trf("priority {priority}", priority=entry["priority"]) if entry.get("priority")
+                                       else "") if part]
             row.setText(1, " · ".join(notes))
             row.setForeground(1, faint)
-            row.setToolTip(0, f"From {entry.get('source', '')} in the archive")
+            row.setToolTip(0, trf("From {source} in the archive", source=entry.get("source", "")))
 
     def _fill_plain_files(self, holder: QTreeWidgetItem, event_id: str) -> None:
         """The rows of an opened "Files (N)" under a mod without installer options: the files a search found first,
@@ -1527,11 +1550,11 @@ class LoggerWindow(QWidget):
             with EventStore(self._database) as store:
                 paths = store.plain_files(event_id)
         except Exception as error:
-            QTreeWidgetItem(holder, [f"Couldn't read the files ({error})"])
+            QTreeWidgetItem(holder, [trf("Couldn't read the files ({error})", error=error)])
             return
         if not paths:
-            gone = QTreeWidgetItem(holder, ["The list of files of this earlier install was not kept: a mod keeps the lists "
-                                            "of its two newest installs."])
+            gone = QTreeWidgetItem(holder, [tr("The list of files of this earlier install was not kept: a mod keeps the "
+                                               "lists of its two newest installs.")])
             gone.setForeground(0, QBrush(self._colours["faint"]))
             return
         searched = (event_id, PLAIN_OPTION) in self.snapshot.file_hits
@@ -1544,7 +1567,8 @@ class LoggerWindow(QWidget):
             if path in found:
                 row.setBackground(0, QBrush(self._colours["hit"]))
         if len(ordered) > _PLAIN_ROWS:
-            rest = QTreeWidgetItem(holder, [f"…and {len(ordered) - _PLAIN_ROWS:,} more files. Search for one to find it."])
+            rest = QTreeWidgetItem(holder, [trn(len(ordered) - _PLAIN_ROWS, "…and {n:,} more files. Search for one to find it.",
+                                                "…and {n:,} more files. Search for one to find it.")])
             rest.setForeground(0, faint)
 
     def _clear(self, layout: QVBoxLayout) -> None:
@@ -1589,8 +1613,8 @@ class LoggerWindow(QWidget):
         rest = len(items) - shown
         if rest > 0:
             step = min(rest, _CARD_STEP)
-            self._hint(layout, f"Showing {shown} of {len(items)}.")
-            more = _named(QPushButton(f"Show {step} more"), "action")
+            self._hint(layout, trn(len(items), "Showing {shown} of {n}.", "Showing {shown} of {n}.", "cards", shown=shown))
+            more = _named(QPushButton(trn(step, "Show {n} more", "Show {n} more", "cards")), "action")
             more.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
             more.setCursor(Qt.CursorShape.PointingHandCursor)
             more.clicked.connect(lambda _checked=False: QTimer.singleShot(0, lambda: self._show_more(key, step)))
@@ -1652,22 +1676,24 @@ class LoggerWindow(QWidget):
         missing, broken, switched_off = first(missing), first(broken), first(switched_off)
         self.masters_box.setVisible(bool(broken))
         self._set_count(self.masters_count, len(broken))
-        self.masters_chip.setText(model.plural(len(broken), "plugin can't load", "plugins can't load"))
+        self.masters_chip.setText(trn(len(broken), "{n} plugin can't load", "{n} plugins can't load"))
         self.masters_chip.setVisible(bool(broken))
         self._fill(self.masters_list, "masters", broken, self._missed_card)
         self.missed_box.setVisible(self.snapshot.missed_available and bool(missing or self.snapshot.without_evidence))
         self.off_box.setVisible(bool(switched_off))
         self._set_count(self.missed_count, len(missing))
         self._set_count(self.off_count, len(switched_off))
-        self.off_chip.setText(model.plural(len(switched_off), "plugin switched off", "plugins switched off"))
+        self.off_chip.setText(trn(len(switched_off), "{n} plugin switched off", "{n} plugins switched off"))
         self.off_chip.setVisible(bool(switched_off))
         self._fill(self.missed_list, "missed", missing, self._missed_card)
         self._fill(self.off_list, "off", switched_off, self._missed_card)
         if self.snapshot.missed_available and not missing:
-            self._hint(self.missed_list, "Nothing found among mods logged with patch details.")
+            self._hint(self.missed_list, tr("Nothing found among mods logged with patch details."))
         if self.snapshot.without_evidence:
-            self._hint(self.missed_list, f"{model.plural(self.snapshot.without_evidence, 'mod was', 'mods were')} "
-                       "logged before patch checking existed. Reinstall to include them.")
+            self._hint(self.missed_list, trn(
+                self.snapshot.without_evidence,
+                "{n} mod was logged before patch checking existed. Reinstall to include them.",
+                "{n} mods were logged before patch checking existed. Reinstall to include them."))
         self._open_for_alerts()
 
     # ---------- new-patch alerts ----------
@@ -1679,7 +1705,7 @@ class LoggerWindow(QWidget):
         mods: dict[tuple[str, str], list[str]] = {}
         for alert in self.snapshot.alerts:   # a patch made for two mods that were installed together names both
             mods.setdefault((alert["event_id"], alert["option_id"]), []).append(alert["mod_name"])
-        found = {key: join_names(names) for key, names in mods.items()}
+        found = {key: join_names(names, trf) for key, names in mods.items()}
         found.update(self._flagged)
         return found
 
@@ -1728,49 +1754,69 @@ class LoggerWindow(QWidget):
 
     @staticmethod
     def _why(item: dict[str, Any]) -> tuple[str, str]:
-        """One plain sentence on why this is listed, and one on what to do."""
+        """One plain sentence on why this is listed, and one on what to do. Built from the entry's codes
+        (``state``, ``kind``, each switched-off plugin's ``where_kind``), never from its English words."""
 
         needs = ", ".join(item["needs"])
         off = item.get("disabled", [])
 
-        def where(entry: dict[str, str]) -> str:
-            return ("is unchecked in your plugin list" if entry["where"].startswith("unchecked")
-                    else f"is in {entry['where'].replace('its mod', 'the mod').replace(' is disabled', ', which is disabled')}")
+        def switched_off(entry: dict[str, Any]) -> str:
+            """ "X.esp is unchecked in your plugin list" or "X.esp is in the mod “Y”, which is disabled"."""
+
+            if entry.get("where_kind") == "mod_disabled":
+                return trf("{plugin} is in the mod “{mod}”, which is disabled",
+                           plugin=entry["plugin"], mod=entry.get("where_mod", ""))
+            return trf("{plugin} is unchecked in your plugin list", plugin=entry["plugin"])
 
         if item.get("state") == "missing-masters":
             entry = next(entry for entry in off if entry.get("missing"))
             missing = entry["missing"]
-            needs = (f"it needs {missing[0]}, which isn't in your list" if len(missing) == 1
-                     else f"it needs {len(missing)} masters that aren't in your list: {', '.join(missing)}")
+            one = len(missing) == 1
+            values = {"plugin": entry["plugin"], "master": missing[0], "count": len(missing),
+                      "masters": ", ".join(missing)}
             if item.get("kind") == "plain":
-                return (f"{entry['plugin']} is switched on, but {needs}, so the game won't start with it like this.",
-                        "Install what it needs if you use those mods; otherwise switch the plugin off.")
+                return ((trf("{plugin} is switched on, but it needs {master}, which isn't in your list, so the game "
+                             "won't start with it like this.", **values) if one else
+                         trf("{plugin} is switched on, but it needs {count} masters that aren't in your list: "
+                             "{masters}, so the game won't start with it like this.", **values)),
+                        tr("Install what it needs if you use those mods; otherwise switch the plugin off."))
             if entry.get("on"):
-                return (f"You picked this and {entry['plugin']} is switched on, but {needs}, "
-                        "so the game won't start with it like this.",
-                        "Install what it needs if you use those mods; otherwise switch it off "
-                        "or reinstall this mod without this option.")
-            return (f"You picked this and {entry['plugin']} is installed, but {needs}, so it can't be switched on.",
-                    "Install what it needs if you use those mods; otherwise reinstall this mod without this option.")
+                return ((trf("You picked this and {plugin} is switched on, but it needs {master}, which isn't in your "
+                             "list, so the game won't start with it like this.", **values) if one else
+                         trf("You picked this and {plugin} is switched on, but it needs {count} masters that aren't "
+                             "in your list: {masters}, so the game won't start with it like this.", **values)),
+                        tr("Install what it needs if you use those mods; otherwise switch it off "
+                           "or reinstall this mod without this option."))
+            return ((trf("You picked this and {plugin} is installed, but it needs {master}, which isn't in your list, "
+                         "so it can't be switched on.", **values) if one else
+                     trf("You picked this and {plugin} is installed, but it needs {count} masters that aren't in your "
+                         "list: {masters}, so it can't be switched on.", **values)),
+                    tr("Install what it needs if you use those mods; otherwise reinstall this mod without this option."))
         if item.get("state") == "picked-disabled":
-            names = " and ".join(f"{entry['plugin']} {where(entry)}" for entry in off)
-            return f"You picked this and it's installed, but {names}.", "Switch it on in the plugin list to use it."
+            names = tr(" and ", "between two clauses").join(switched_off(entry) for entry in off)
+            return (trf("You picked this and it's installed, but {plugins}.", plugins=names),
+                    tr("Switch it on in the plugin list to use it."))
         if item.get("state") == "patch-disabled":
             entry = off[0]
-            return (f"You already have this patch ({entry['plugin']}), but it {where(entry)}.",
-                    "Switch it on to use it.")
+            if entry.get("where_kind") == "mod_disabled":
+                return (trf("You already have this patch ({plugin}), but it is in the mod “{mod}”, which is disabled.",
+                            plugin=entry["plugin"], mod=entry.get("where_mod", "")),
+                        tr("Switch it on to use it."))
+            return (trf("You already have this patch ({plugin}), but it is unchecked in your plugin list.",
+                        plugin=entry["plugin"]),
+                    tr("Switch it on to use it."))
         if item.get("state") == "needs-disabled":
-            parts = "; ".join(f"{entry['plugin']} {where(entry)}" for entry in off)
-            return (f"It's made for a mod you have but have switched off: {parts}.",
-                    "Switch that on, then reinstall this mod and pick the patch.")
+            parts = "; ".join(switched_off(entry) for entry in off)
+            return (trf("It's made for a mod you have but have switched off: {plugins}.", plugins=parts),
+                    tr("Switch that on, then reinstall this mod and pick the patch."))
         if item.get("automatic"):
-            return (f"The installer adds this automatically when {needs} is in use, and it is now.",
-                    "Reinstall the mod to get it.")
+            return (trf("The installer adds this automatically when {mods} is in use, and it is now.", mods=needs),
+                    tr("Reinstall the mod to get it."))
         if item["kind"] == "detects":
-            return f"The installer looks for {needs}, which you use, but this was skipped.", ""
+            return trf("The installer looks for {mods}, which you use, but this was skipped.", mods=needs), ""
         if item["kind"] == "masters":
-            return f"It's made for {needs}, which you use, but this was skipped.", ""
-        return f"Its name mentions {needs}, which you use. (A guess from the name.)", ""
+            return trf("It's made for {mods}, which you use, but this was skipped.", mods=needs), ""
+        return trf("Its name mentions {mods}, which you use. (A guess from the name.)", mods=needs), ""
 
     def _missed_card(self, layout: QVBoxLayout, item: dict[str, Any]) -> None:
         reason, advice = self._why(item)
@@ -1778,22 +1824,26 @@ class LoggerWindow(QWidget):
         lines = [(where, "faint"), (reason, "")]
         new_mod = self._alerted().get((item["event_id"], item["option_id"]))
         if new_mod:
-            lines.insert(0, (f"New: you just installed {new_mod}", "new"))
+            lines.insert(0, (trf("New: you just installed {mod}", mod=new_mod), "new"))
         if advice:
             lines.append((advice, {"missing": "", "missing-masters": "masters"}.get(item.get("state", "missing"), "off")))
         elif not item.get("available"):
-            lines.append(("Reinstall the mod to get it; it couldn't be picked when you installed.", "mark"))
+            lines.append((tr("Reinstall the mod to get it; it couldn't be picked when you installed."), "mark"))
         reminder = model.pending_review(self.snapshot.reviews, item["event_id"], item["option_id"])
         if reminder:
-            lines.append(("Reminder set", "mark"))
-        actions: list[tuple[str, Callable[[], Any]]] = [("Show", lambda i=item: self.navigate(i["event_id"], i["option_id"]))] \
-            if self._listed(item["event_id"]) else []
+            lines.append((tr("Reminder set"), "mark"))
+        actions: list[tuple[str, Callable[[], Any]]] = [
+            (tr("Show", "a card button: show it in the list"),
+             lambda i=item: self.navigate(i["event_id"], i["option_id"]))] if self._listed(item["event_id"]) else []
         if reminder:
-            actions.append(("Edit reminder", lambda r=reminder: self.edit_reminder(r["original_event"], r["option_id"])))
+            actions.append((tr("Edit reminder"),
+                            lambda r=reminder: self.edit_reminder(r["original_event"], r["option_id"])))
         else:
-            actions.append(("Remind me", lambda i=item: self.edit_reminder(self._event(i["event_id"]), i["option_id"])))
-        actions.append(("Not needed", lambda i=item, r=reminder: self._dismiss_missed(i, r)))
-        card = self._card(layout, item["label"], lines, actions)
+            actions.append((tr("Remind me", "a card button"),
+                            lambda i=item: self.edit_reminder(self._event(i["event_id"]), i["option_id"])))
+        actions.append((tr("Not needed", "a card button: dismiss a possible missed patch"),
+                        lambda i=item, r=reminder: self._dismiss_missed(i, r)))
+        card = self._card(layout, item_label(item, trf), lines, actions)
         if new_mod:
             self._alert_cards.append(card)
 
@@ -1802,15 +1852,20 @@ class LoggerWindow(QWidget):
         patches = change["patches"]
         lines.extend(model.patch_line(item) for item in patches[:_CHANGE_PATCH_LINES])
         if len(patches) > _CHANGE_PATCH_LINES:
-            lines.append((f"and {model.plural(len(patches) - _CHANGE_PATCH_LINES, 'more new patch option')}", "faint"))
+            lines.append((trn(len(patches) - _CHANGE_PATCH_LINES, "and {n} more new patch option",
+                              "and {n} more new patch options"), "faint"))
         if change["steps_added"]:
-            lines.append((f"New {'page' if len(change['steps_added']) == 1 else 'pages'}: "
-                          + ", ".join(change["steps_added"]), "faint"))
+            lines.append((trn(len(change["steps_added"]), "New page: {pages}", "New pages: {pages}",
+                              pages=", ".join(change["steps_added"])), "faint"))
         picks = len(change["picked"]) + len(change["unpicked"])
         if picks:
-            lines.append((f"You also changed {model.plural(picks, 'pick')} since the last install.", "faint"))
-        actions: list[tuple[str, Callable[[], Any]]] = [("Show", lambda c=change: self.navigate(c["event_id"]))] if self._listed(change["event_id"]) else []
-        actions.append(("Reopen" if seen else "Seen", lambda c=change, s=seen: self.set_changes_seen(c["event_id"], not s)))
+            lines.append((trn(picks, "You also changed {n} pick since the last install.",
+                              "You also changed {n} picks since the last install."), "faint"))
+        actions: list[tuple[str, Callable[[], Any]]] = [
+            (tr("Show", "a card button: show it in the list"), lambda c=change: self.navigate(c["event_id"]))
+        ] if self._listed(change["event_id"]) else []
+        actions.append((tr("Reopen", "a card button") if seen else tr("Seen", "a card button: mark as seen"),
+                        lambda c=change, s=seen: self.set_changes_seen(c["event_id"], not s)))
         self._card(layout, change["mod_name"], lines, actions)
 
     def _render_changes(self) -> None:
@@ -1829,32 +1884,38 @@ class LoggerWindow(QWidget):
         self.changes_box.setVisible(bool(changes))
         self._set_count(self.changes_count, len(unseen))
         if not unseen and changes:
-            self._hint(self.changes_list, "Nothing new to check.")
+            self._hint(self.changes_list, tr("Nothing new to check."))
         self._fill(self.changes_list, "changes", unseen, self._changes_card)
         if seen:
-            self._fold(self.changes_list, "changes-seen", f"Seen ({len(seen)})", seen,
+            self._fold(self.changes_list, "changes-seen", trn(len(seen), "Seen ({n})", "Seen ({n})", "changed installers"),
+                       seen,
                        lambda layout, change: self._changes_card(layout, change, seen=True))
 
     def _review_card(self, layout: QVBoxLayout, review: dict[str, Any]) -> None:
         event = review["original_event"]
-        label = model.option_label(event, review["option_id"]) if review["option_id"] else "Whole installer"
+        label = model.option_label(event, review["option_id"]) if review["option_id"] else tr("Whole installer")
         lines = [(label, "")] if label else []
         if review.get("reason"):
-            lines.append((review["reason"], ""))
+            # The note "Not needed" leaves is stored in English; it is the one note the window wrote itself.
+            lines.append((tr("Not needed (from possible missed patches)") if review["reason"] == _DISMISSED_NOTE
+                          else review["reason"], ""))
         latest = review.get("latest_event") or {}
         if latest.get("removed_at"):
-            lines.append(("Mod removed since this reminder.", "mark"))
+            lines.append((tr("Mod removed since this reminder."), "mark"))
         elif review.get("newer_record"):
-            changed = "choices changed" if review.get("choices_changed") else "same choices"
-            lines.append((f"Reinstalled {model.format_date(latest.get('completed_at'))}: {changed}.", "mark"))
+            date = model.format_date(latest.get("completed_at"))
+            lines.append((trf("Reinstalled {date}: choices changed.", date=date) if review.get("choices_changed")
+                          else trf("Reinstalled {date}: same choices.", date=date), "mark"))
         target = latest.get("event_id") if review.get("newer_record") else review["event_id"]
         target_option = model.latest_option_id(review) if review.get("newer_record") else review["option_id"]
-        actions: list[tuple[str, Callable[[], Any]]] = [("Show", lambda: self.navigate(target, target_option))] if self._listed(target) else []  # pyright: ignore[reportArgumentType]  # _listed() is false for no target
+        actions: list[tuple[str, Callable[[], Any]]] = [(tr("Show", "a card button: show it in the list"), lambda: self.navigate(target, target_option))] if self._listed(target) else []  # pyright: ignore[reportArgumentType]  # _listed() is false for no target
         if review["state"] == "pending":
-            actions.append(("Done", lambda r=review: self._set_review_state(r, "resolved")))
+            actions.append((tr("Done", "a card button: the reminder is done"),
+                            lambda r=review: self._set_review_state(r, "resolved")))
         else:
-            actions.append(("Reopen", lambda r=review: self._set_review_state(r, "pending")))
-        actions.append(("Edit", lambda r=review: self.edit_reminder(r["original_event"], r["option_id"])))
+            actions.append((tr("Reopen", "a card button"), lambda r=review: self._set_review_state(r, "pending")))
+        actions.append((tr("Edit", "a card button: edit the reminder"),
+                        lambda r=review: self.edit_reminder(r["original_event"], r["option_id"])))
         self._card(layout, event["mod"]["name"], lines, actions)
 
     def _render_reviews(self) -> None:
@@ -1865,28 +1926,33 @@ class LoggerWindow(QWidget):
         closed = [r for r in reviews if r["state"] != "pending"]
         self._set_count(self.review_count, len(pending))
         if not pending:
-            self._hint(self.review_list, "Nothing yet. Right-click any option and choose “Remind me” to come back to it.")
+            self._hint(self.review_list, tr("Nothing yet. Right-click any option and choose “Remind me” to come back to it."))
         self._fill(self.review_list, "reviews", pending, self._review_card)
         if closed:
-            self._fold(self.review_list, "reviews-closed", f"Done or dismissed ({len(closed)})", closed, self._review_card)
+            self._fold(self.review_list, "reviews-closed",
+                       trn(len(closed), "Done or dismissed ({n})", "Done or dismissed ({n})", "reminders"),
+                       closed, self._review_card)
 
     def _render_cross_patches(self) -> None:
         self._clear(self.cross_list)
         if self.state.view != "current":
-            self._hint(self.cross_list, "Turn off “Show every install” under More to compare.")
+            self._hint(self.cross_list, tr("Turn off “Show every install” under More to compare."))
             return
         patches = self.snapshot.cross_patches
         if not patches:
-            self._hint(self.cross_list, "None yet. They appear when two or more installers offer the same option.")
+            self._hint(self.cross_list, tr("None yet. They appear when two or more installers offer the same option."))
             return
         mixed = [p for p in patches if model.classify(p) == "mixed"]
         quiet = [p for p in patches if model.classify(p) != "mixed"]
         self._set_count(self.cross_count, len(mixed))
         if not mixed:
-            self._hint(self.cross_list, "Your shared options are consistent: nothing picked in one installer but skipped in another.")
+            self._hint(self.cross_list, tr("Your shared options are consistent: nothing picked in one installer but "
+                                           "skipped in another."))
         self._fill(self.cross_list, "cross", mixed, self._cross_block)
         if quiet:
-            self._fold(self.cross_list, "cross-quiet", f"Picked everywhere or nowhere ({len(quiet)})", quiet, self._cross_block)
+            self._fold(self.cross_list, "cross-quiet",
+                       trn(len(quiet), "Picked everywhere or nowhere ({n})", "Picked everywhere or nowhere ({n})",
+                           "cross-patches"), quiet, self._cross_block)
 
     def _cross_block(self, layout: QVBoxLayout, patch: dict[str, Any]) -> None:
         heading = _named(_plain(patch["option"], wrap=True), "cardTitle")
@@ -1896,7 +1962,8 @@ class LoggerWindow(QWidget):
             missed = not mod.get("selected") and mod.get("review_state") == "selected_elsewhere"
             mark = "✓" if mod.get("selected") else "✗" if missed else "○"
             tone = "picked" if mod.get("selected") else "missed" if missed else "faint"
-            button = _WrapButton(f"{mark}  {mod['name']}" + ("   — skipped here" if missed else ""), "crossMod", tone=tone)
+            button = _WrapButton(f"{mark}  {mod['name']}" + ("   — " + tr("skipped here") if missed else ""), "crossMod",
+                                 tone=tone)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             option_id = (mod.get("occurrences") or [{}])[0].get("option_id", "")
             button.clicked.connect(lambda _checked=False, e=mod["event_id"], o=option_id:
@@ -1907,7 +1974,8 @@ class LoggerWindow(QWidget):
         self._clear(self.problem_list)
         self.problem_box.setVisible(bool(self.snapshot.problems))
         for problem in self.snapshot.problems:
-            self._hint(self.problem_list, f"{problem.get('path') or 'Unknown file'}: {problem.get('error') or 'unknown error'}")
+            self._hint(self.problem_list, f"{problem.get('path') or tr('Unknown file')}: "
+                                          f"{problem.get('error') or tr('unknown error')}")
 
     # ---------- actions ----------
 
@@ -1920,7 +1988,8 @@ class LoggerWindow(QWidget):
                 found = store.event(event_id)
         except Exception:
             found = None
-        return found or {"event_id": event_id, "mod": {"name": "Mod"}, "steps": [], "source": {}, "instance": {}}
+        return found or {"event_id": event_id, "mod": {"name": tr("Mod", "a mod with no name")}, "steps": [],
+                         "source": {}, "instance": {}}
 
     def _items(self) -> list[QTreeWidgetItem]:
         found = []
@@ -1987,7 +2056,7 @@ class LoggerWindow(QWidget):
     def edit_reminder(self, event: dict[str, Any], option_id: str) -> None:
         existing = next((r for r in self.snapshot.reviews
                          if r["event_id"] == event["event_id"] and r["option_id"] == option_id), None)
-        target = f"{event['mod']['name']} · {model.option_label(event, option_id) if option_id else 'whole installer'}"
+        target = f"{event['mod']['name']} · {model.option_label(event, option_id) if option_id else tr('whole installer')}"
         dialog = ReminderDialog(self, target, existing)
         dialog.setWindowModality(Qt.WindowModality.WindowModal)  # blocks this window, not MO2
         with self._modal_scope():
@@ -2000,11 +2069,11 @@ class LoggerWindow(QWidget):
     def apply_reminder(self, event_id: str, option_id: str, action: str, note: str = "", state: str = "pending") -> None:
         if action == "remove":
             self._write(lambda store: store.delete_review({"event_id": event_id, "option_id": option_id}),
-                        "Couldn't remove the reminder")
+                        tr("Couldn't remove the reminder"))
         elif action == "save":
             self._write(lambda store: store.save_review(
                 {"event_id": event_id, "option_id": option_id, "reason": note, "state": state}),
-                "Couldn't save the reminder")
+                tr("Couldn't save the reminder"))
 
     def _set_review_state(self, review: dict[str, Any], state: str) -> None:
         self.apply_reminder(review["event_id"], review["option_id"], "save", review.get("reason", ""), state)
@@ -2014,20 +2083,20 @@ class LoggerWindow(QWidget):
         if reminder is not None:
             self._set_review_state(reminder, "dismissed")
         else:
-            self.apply_reminder(item["event_id"], item["option_id"], "save",
-                                "Not needed (from possible missed patches)", "dismissed")
+            # Stored as the reminder's note, so it stays English; the card shows it in the user's language.
+            self.apply_reminder(item["event_id"], item["option_id"], "save", _DISMISSED_NOTE, "dismissed")
 
     def set_changes_seen(self, event_id: str, seen: bool = True) -> None:
         """Settle a changed-installer card (or bring it back)."""
 
-        self._write(lambda store: store.set_changes_seen(event_id, seen), "Couldn't save that")
+        self._write(lambda store: store.set_changes_seen(event_id, seen), tr("Couldn't save that"))
 
     def set_hidden(self, event_id: str, hidden: bool) -> None:
-        self._write(lambda store: store.set_hidden(event_id, hidden), "Couldn't change visibility")
+        self._write(lambda store: store.set_hidden(event_id, hidden), tr("Couldn't change visibility"))
 
     def export_history(self) -> None:
         with self._modal_scope():
-            path, _filter = QFileDialog.getSaveFileName(self, "Export Modlist Companion history",
+            path, _filter = QFileDialog.getSaveFileName(self, tr("Export Modlist Companion history"),
                                                         "modlist-companion-history-v2.json", "JSON (*.json)")
         if not path:
             return
@@ -2037,7 +2106,7 @@ class LoggerWindow(QWidget):
             Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
         except Exception as error:
             with self._modal_scope():
-                QMessageBox.warning(self, "Modlist Companion", f"Couldn't export: {error}")
+                QMessageBox.warning(self, "Modlist Companion", trf("Couldn't export: {error}", error=error))
 
     def _export_list_history(self) -> None:
         self.history.export()
@@ -2089,10 +2158,10 @@ class LoggerWindow(QWidget):
         try:
             count = self._scanner.count()
         except Exception as error:
-            self._tell("warning", f"Couldn't look for mods to scan: {error}")
+            self._tell("warning", trf("Couldn't look for mods to scan: {error}", error=error))
             return None
         if not count:
-            self._tell("information", "Every mod in your list already has a record here.")
+            self._tell("information", tr("Every mod in your list already has a record here."))
             self._update_scan_hint()
             return None
         if dialog is None:
@@ -2121,10 +2190,14 @@ class LoggerWindow(QWidget):
                 count = 0       # the plugin can't say right now; the More menu still has the scan
         self.scan_hint.setVisible(bool(count))
         if count:
-            self.scan_hint_label.setText(
-                f"{count:,} mod{' is' if count == 1 else 's are'} in your list but not recorded here yet. Scanning adds "
-                "their versions, archives, files and plugins to the search, the file lookup, compare and the "
-                "missing-master check (More > Scan existing mods…).")
+            self.scan_hint_label.setText(trn(
+                count,
+                "{n:,} mod is in your list but not recorded here yet. Scanning adds their versions, archives, files "
+                "and plugins to the search, the file lookup, compare and the missing-master check (More > Scan "
+                "existing mods…).",
+                "{n:,} mods are in your list but not recorded here yet. Scanning adds their versions, archives, files "
+                "and plugins to the search, the file lookup, compare and the missing-master check (More > Scan "
+                "existing mods…)."))
 
     def _dismiss_scan_hint(self, *, forever: bool) -> None:
         """"Not now" hides the line until MO2 is started again; "Don't show again" for good (remembered)."""
@@ -2203,18 +2276,19 @@ class LoggerWindow(QWidget):
 
     def _export(self, what: str, path: str | None, quiet: bool, render: Callable[[dict[str, Any], Path], str], *,
                 default_name: str, filters: str, add_suffix: Callable[[str, str], str]) -> int | None:
-        """Shared by the exports. ``path`` None asks where to save; ``quiet`` (tests, the live driver) shows no
-        message and lets an error through. Returns how many mods were written, or None."""
+        """Shared by the exports (``what``: "guide" or "choices"). ``path`` None asks where to save; ``quiet`` (tests,
+        the live driver) shows no message and lets an error through. Returns how many mods were written, or None."""
 
         try:
             choices = self._choices_to_export()
             if not choices["mods"]:
                 if not quiet:
-                    self._tell("information", "There are no installed mods with logged FOMOD choices to export yet.")
+                    self._tell("information", tr("There are no installed mods with logged FOMOD choices to export yet."))
                 return None
             if path is None:
+                title = tr("Export install guide") if what == "guide" else tr("Export choices file")
                 with self._modal_scope():
-                    path, selected = QFileDialog.getSaveFileName(self, f"Export {what}", default_name, filters)
+                    path, selected = QFileDialog.getSaveFileName(self, title, default_name, filters)
                 if not path:
                     return None
                 path = add_suffix(path, selected)
@@ -2223,11 +2297,15 @@ class LoggerWindow(QWidget):
         except Exception as error:
             if quiet:
                 raise
-            self._tell("warning", f"Couldn't export: {error}")
+            self._tell("warning", trf("Couldn't export: {error}", error=error))
             return None
         count = len(choices["mods"])
         if not quiet:
-            self._tell("information", f"Saved the {what} for {count} mod{'' if count == 1 else 's'} to {target}.")
+            self._tell("information", trn(count, "Saved the install guide for {n} mod to {path}.",
+                                          "Saved the install guide for {n} mods to {path}.", path=target)
+                       if what == "guide" else
+                       trn(count, "Saved the choices file for {n} mod to {path}.",
+                           "Saved the choices file for {n} mods to {path}.", path=target))
         return count
 
     def export_install_guide(self, path: str | None = None, *, quiet: bool = False) -> int | None:
@@ -2238,19 +2316,23 @@ class LoggerWindow(QWidget):
                 return export_choices.render_html(choices)
             return export_choices.render_markdown(choices)
 
+        markdown, page = tr("Markdown (*.md)"), tr("HTML page (*.html)")
+
         def add_suffix(chosen: str, selected: str) -> str:
             if Path(chosen).suffix.lower() in (".md", ".markdown", ".html", ".htm"):
                 return chosen
-            return chosen + (".html" if selected.startswith("HTML") else ".md")
+            # Which filter was picked, told by the exact filter text this dialog was given (never by its words).
+            return chosen + (".html" if selected == page else ".md")
 
-        return self._export("install guide", path, quiet, render, default_name="modlist-companion-install-guide.md",
-                            filters="Markdown (*.md);;HTML page (*.html)", add_suffix=add_suffix)
+        return self._export("guide", path, quiet, render, default_name="modlist-companion-install-guide.md",
+                            filters=f"{markdown};;{page}", add_suffix=add_suffix)
 
     def export_choices_file(self, path: str | None = None, *, quiet: bool = False) -> int | None:
         """Save every choice as a choices file that another PC or MO2 instance can import."""
 
-        return self._export("choices file", path, quiet, lambda choices, _target: export_choices.choices_json(choices),
-                            default_name="modlist-companion-choices.json", filters="Modlist Companion choices (*.json)",
+        return self._export("choices", path, quiet, lambda choices, _target: export_choices.choices_json(choices),
+                            default_name="modlist-companion-choices.json",
+                            filters=tr("Modlist Companion choices (*.json)"),
                             add_suffix=lambda chosen, _selected: chosen if Path(chosen).suffix else chosen + ".json")
 
     def import_choices_file(self, path: str | None = None, *, quiet: bool = False) -> import_choices.ImportSummary | None:
@@ -2260,13 +2342,14 @@ class LoggerWindow(QWidget):
         if path is None:
             with self._modal_scope():
                 path, _filter = QFileDialog.getOpenFileName(
-                    self, "Import choices file", "", "Modlist Companion choices (*.json);;All files (*)")
+                    self, tr("Import choices file"), "",
+                    tr("Modlist Companion choices (*.json)") + ";;" + tr("All files (*)"))
             if not path:
                 return None
         try:
             instance = self._this_instance()
             if not instance:
-                raise ChoicesFileError("this MO2 instance isn't known yet; try again in a moment")
+                raise ChoicesFileError(tr("this MO2 instance isn't known yet; try again in a moment"))
             with EventStore(self._database) as store:
                 summary = import_choices.import_choices_path(
                     path, data_root=self._database.parent, instance_id=instance, store=store,
@@ -2274,10 +2357,11 @@ class LoggerWindow(QWidget):
         except Exception as error:
             if quiet:
                 raise
-            self._tell("warning", f"Couldn't import that file: {error}" + ("." if isinstance(error, ChoicesFileError) else ""))
+            self._tell("warning", trf("Couldn't import that file: {error}.", error=error)
+                       if isinstance(error, ChoicesFileError) else trf("Couldn't import that file: {error}", error=error))
             return None
         if not quiet:
-            self._tell("information", summary.message())
+            self._tell("information", summary.message(trf, trn))
         return summary
 
     def remove_imported_choices(self, *, quiet: bool = False) -> int | None:
@@ -2288,14 +2372,14 @@ class LoggerWindow(QWidget):
         count = import_choices.imported_count(self._database.parent, instance) if instance else 0
         if not count:
             if not quiet:
-                self._tell("information", "There are no imported choices to remove.")
+                self._tell("information", tr("There are no imported choices to remove."))
             return 0
         if not quiet:
             with self._modal_scope():
                 answer = QMessageBox.question(
                     self, "Modlist Companion",
-                    f"Remove the imported choices for {count} mod{'' if count == 1 else 's'}? Your own previous "
-                    "choices are not touched.")
+                    trn(count, "Remove the imported choices for {n} mod? Your own previous choices are not touched.",
+                        "Remove the imported choices for {n} mods? Your own previous choices are not touched."))
             if answer != QMessageBox.StandardButton.Yes:
                 return None
         try:
@@ -2303,10 +2387,11 @@ class LoggerWindow(QWidget):
         except Exception as error:
             if quiet:
                 raise
-            self._tell("warning", f"Couldn't remove the imported choices: {error}")
+            self._tell("warning", trf("Couldn't remove the imported choices: {error}", error=error))
             return None
         if not quiet:
-            self._tell("information", f"Removed the imported choices for {removed} mod{'' if removed == 1 else 's'}.")
+            self._tell("information", trn(removed, "Removed the imported choices for {n} mod.",
+                                          "Removed the imported choices for {n} mods."))
         return removed
 
     def _update_import_actions(self) -> None:
@@ -2316,7 +2401,8 @@ class LoggerWindow(QWidget):
         instance = self._this_instance()
         count = import_choices.imported_file_count(self._database.parent, instance) if instance else 0
         self.remove_imported_action.setEnabled(bool(count))
-        self.remove_imported_action.setToolTip(f"{count} imported" if count else "Nothing imported")
+        self.remove_imported_action.setToolTip(trn(count, "{n} imported", "{n} imported", "choices files")
+                                               if count else tr("Nothing imported"))
 
     def _context_menu(self, position) -> None:
         item = self.tree.itemAt(position)
@@ -2327,16 +2413,17 @@ class LoggerWindow(QWidget):
         event = self._event(event_id)
         menu = QMenu(self)
         reminder = model.pending_review(self.snapshot.reviews, event_id, option_id)
-        label = "Edit reminder" if reminder else ("Remind me" if kind == _OPTION else "Remind me about this mod")
+        label = (tr("Edit reminder") if reminder else
+                 tr("Remind me", "a menu entry") if kind == _OPTION else tr("Remind me about this mod"))
         if reminder:
             menu.addAction(label, lambda: self.edit_reminder(reminder["original_event"], reminder["option_id"]))
         else:
             menu.addAction(label, lambda: self.edit_reminder(event, option_id))
         if kind == _EVENT:
-            menu.addAction("Unhide" if event.get("hidden") else "Hide",
+            menu.addAction(tr("Unhide") if event.get("hidden") else tr("Hide", "a menu entry: hide the mod"),
                            lambda: self.set_hidden(event_id, not event.get("hidden")))
             if self._find(_SHOW_ALL, event_id) is not None:
-                menu.addAction("Show all options in this installer", lambda: self._show_all_options(event_id))
+                menu.addAction(tr("Show all options in this installer"), lambda: self._show_all_options(event_id))
         with self._modal_scope():
             chosen = menu.exec(self.tree.viewport().mapToGlobal(position))
         menu.deleteLater()
@@ -2400,7 +2487,8 @@ class LoggerWindow(QWidget):
 
     def _update_toggle_label(self) -> None:
         tops = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
-        self.toggle_all.setText("Collapse all" if tops and all(item.isExpanded() for item in tops) else "Expand all")
+        self.toggle_all.setText(tr("Collapse all") if tops and all(item.isExpanded() for item in tops)
+                                else tr("Expand all"))
 
     # ---------- window ----------
 

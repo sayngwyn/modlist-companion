@@ -1823,6 +1823,47 @@ def test_the_dialog_compares_two_copies_of_a_mod(qt, tmp_path, installation_even
     window.deleteLater()
 
 
+def test_the_scope_picker_switches_between_several_copy_groups_and_several_mods(qt, tmp_path, installation_event):
+    events = [
+        _variant(installation_event, 1, "Majestic Mountains - Dark", picks=(True, False)),
+        _variant(installation_event, 2, "Majestic Mountains - Light", picks=(False, True)),
+        _variant(installation_event, 3, "Silverwind Plains", archive="sw.7z", nexus=555, picks=(True, True)),
+        _variant(installation_event, 4, "Silverwind Hills", archive="sw.7z", nexus=555, picks=(False, False)),
+        _variant(installation_event, 5, "Lux", archive="lux.7z", nexus=88, day=20, picks=(True, False)),
+        _variant(installation_event, 6, "Lux", archive="lux.7z", nexus=88, day=25, picks=(True, True)),
+        _variant(installation_event, 7, "Nova", archive="nova.7z", nexus=77, day=21, picks=(False, True)),
+        _variant(installation_event, 8, "Nova", archive="nova.7z", nexus=77, day=26, picks=(True, True)),
+    ]
+    window = _window(qt, _db(tmp_path, *events))
+    dialog = window.compare_choices("copies", events[0]["event_id"], events[1]["event_id"])
+    assert not dialog.scope_box.signalsBlocked() and dialog.scope_box.count() == 2
+    texts = [dialog.scope_box.itemText(index) for index in range(2)]
+    assert any("Majestic Mountains" in text for text in texts) and any("Silverwind" in text for text in texts)
+    mountains = next(i for i, text in enumerate(texts) if "Majestic Mountains" in text)
+    assert dialog.scope_box.currentIndex() == mountains
+    first = [dialog.a_box.itemText(i) for i in range(dialog.a_box.count())]
+    assert any("Majestic Mountains - Dark" in text for text in first)
+    first_summary = dialog.summary_text()
+    dialog.scope_box.setCurrentIndex(1 - mountains)           # another group: the pickers and the result follow
+    assert not dialog.scope_box.signalsBlocked()
+    second = [dialog.a_box.itemText(i) for i in range(dialog.a_box.count())]
+    assert second != first and all("Silverwind" in text for text in second)
+    assert "Silverwind" in dialog.legend.text() and dialog.summary_text() != first_summary
+    assert dialog.rows()[0][1].startswith("Silverwind")
+    dialog.reload()                                           # a refresh keeps the chosen group and the live picker
+    assert not dialog.scope_box.signalsBlocked() and dialog.scope_box.currentIndex() == 1 - mountains
+    dialog = window.compare_choices("installs")
+    assert not dialog.scope_box.signalsBlocked() and dialog.scope_box.count() == 2
+    names = [dialog.scope_box.itemText(index) for index in range(2)]
+    assert any(text.startswith("Lux") for text in names) and any(text.startswith("Nova") for text in names)
+    lux = next(i for i, text in enumerate(names) if text.startswith("Lux"))
+    dialog.scope_box.setCurrentIndex(lux)
+    assert "Lux" in dialog.legend.text() and "Nova" not in dialog.legend.text()
+    dialog.scope_box.setCurrentIndex(1 - lux)
+    assert "Nova" in dialog.legend.text() and "Lux" not in dialog.legend.text()
+    window.deleteLater()
+
+
 def test_the_dialog_compares_a_mod_with_its_older_install_and_identical_choices_say_so(qt, tmp_path, installation_event):
     older = _variant(installation_event, 1, "Lux", archive="lux.7z", day=20, picks=(True, False))
     newer = _variant(installation_event, 2, "Lux", archive="lux.7z", day=25, picks=(True, True))
@@ -1939,3 +1980,50 @@ def test_a_profile_change_redraws_the_list_and_an_unchanged_one_does_not(qt, tmp
     row = _first_row(window, "Fixture Mod")
     assert "in no profile" not in row.text(1) and "Enabled in profiles: Main" in row.toolTip(0)
     window.deleteLater()
+
+
+def _close_texts_asked(monkeypatch, *modules) -> list:
+    """Record every ``tr("Close", ...)`` the given dialog modules make (and still answer it)."""
+
+    asked: list = []
+    for module in modules:
+        real = module.tr
+
+        def spy(source, context="", real=real):
+            if source == "Close":
+                asked.append((source, context))
+            return real(source, context)
+        monkeypatch.setattr(module, "tr", spy)
+    return asked
+
+
+def test_in_english_the_dialogs_leave_the_close_button_text_to_qt(qt, tmp_path, installation_event, monkeypatch):
+    from fomod_logger_support.viewer import compare_dialog, origin_dialog
+
+    asked = _close_texts_asked(monkeypatch, compare_dialog, origin_dialog)
+    window = _window(qt, _store(tmp_path, installation_event))
+    compare = window.compare_choices(show=False)
+    origin = window.which_option("")
+    assert asked == []          # setText is never called: German or French MO2 users keep Qt's own, translated text
+    assert compare.findChild(qt.QDialogButtonBox).button(qt.QDialogButtonBox.StandardButton.Close).text()
+    assert origin.findChild(qt.QDialogButtonBox).button(qt.QDialogButtonBox.StandardButton.Close).text()
+    window.deleteLater()
+
+
+def test_in_russian_the_dialogs_set_their_own_close_button_text(qt, tmp_path, installation_event, monkeypatch):
+    from fomod_logger_support import i18n
+    from fomod_logger_support.viewer import compare_dialog, origin_dialog
+
+    i18n.set_language("ru")
+    try:
+        asked = _close_texts_asked(monkeypatch, compare_dialog, origin_dialog)
+        window = _window(qt, _store(tmp_path, installation_event))
+        compare = window.compare_choices(show=False)
+        origin = window.which_option("")
+        assert len(asked) == 2
+        for dialog in (compare, origin):
+            box = dialog.findChild(qt.QDialogButtonBox)
+            assert box.button(qt.QDialogButtonBox.StandardButton.Close).text() == "\u0417\u0430\u043a\u0440\u044b\u0442\u044c"
+        window.deleteLater()
+    finally:
+        i18n.set_language("en")

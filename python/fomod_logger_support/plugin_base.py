@@ -24,6 +24,7 @@ from PyQt6.QtCore import QCoreApplication, QFileSystemWatcher, QTimer
 from PyQt6.QtGui import QIcon
 
 from . import executor as background
+from . import i18n
 from .core import history, patch_alerts, plain_record
 from .core.compare_choices import read_profiles
 from .core.identity import stable_instance_id
@@ -41,8 +42,8 @@ _PROFILE_FILES = ("plugins.txt", "loadorder.txt", "modlist.txt")
 _PROFILE_DEBOUNCE_MS = 100
 _WINDOW_ERROR_SECONDS = 600
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
-_PUBLIC_SEMVER = "1.0.5"
-_MO2_VERSION = "1.0.5"
+_PUBLIC_SEMVER = "1.0.6"
+_MO2_VERSION = "1.0.6"
 # MO2 creates a mod's folder after the installer starts; allow for clock rounding.
 _CREATED_SLACK_SECONDS = 120
 # A new-patch check waits for MO2 to list the new mod and its plugins; it gives up after this.
@@ -59,6 +60,18 @@ _INSTALLER_RECORD_SECONDS = 120
 # The list's change history: a drag of plugins or mods raises one MO2 callback per item, so the look at the list waits
 # until they stop. (After a profile switch it waits for MO2's plugin list to refresh, however long that takes.)
 _HISTORY_MOVE_MS = 400
+
+
+def _system_languages() -> list[str]:
+    """The system's UI languages, first choice first (what MO2 falls back to when its language setting is empty)."""
+
+    try:
+        from PyQt6.QtCore import QLocale
+
+        found = [str(code) for code in QLocale.system().uiLanguages()]
+        return found or [QLocale.system().name()]       # as MO2 does when the system lists no UI language
+    except Exception:
+        return []
 
 
 def _seconds(timestamp: str) -> float:
@@ -90,7 +103,8 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
     PLUGIN_NAME = ""
     DISPLAY_NAME = ""
     DESCRIPTION = ""
-    TOOLTIP = "Open Modlist Companion: your FOMOD choices and your list's history"
+    # Marked for the catalog here, translated where MO2 reads them (``tooltip()``, ``description()``).
+    TOOLTIP = i18n.N_("Open Modlist Companion: your FOMOD choices and your list's history")
     DATA_FOLDER = ""
 
     def __init__(self) -> None:
@@ -99,6 +113,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         # Set by init() before anything uses them (MO2 calls init() first), hence the typed None.
         self._organizer: mobase.IOrganizer = None  # pyright: ignore[reportAssignmentType]
         self._window = None
+        self._window_language = "en"
         self._timer = None
         self._watcher = None
         self._profile_pending = False
@@ -159,6 +174,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
 
     def init(self, organizer: mobase.IOrganizer) -> bool:
         self._organizer = organizer
+        self._read_language()
         try:
             self._data_root = Path(organizer.pluginDataPath()) / self.DATA_FOLDER
             self._data_root.mkdir(parents=True, exist_ok=True)
@@ -1115,8 +1131,10 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         if not self._plain_errors:
             return ""
         shown = list(self._plain_errors.values())
-        more = f" and {len(shown) - 3} more" if len(shown) > 3 else ""
-        return "Modlist Companion could not record: " + "; ".join(shown[:3]) + more + "."
+        if len(shown) > 3:
+            return i18n.trf("Modlist Companion could not record: {failures} and {more} more.",
+                            failures="; ".join(shown[:3]), more=len(shown) - 3)
+        return i18n.trf("Modlist Companion could not record: {failures}.", failures="; ".join(shown[:3]))
 
     # ---------- scanning the mods that have no record ----------
 
@@ -1349,19 +1367,42 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         return "sayngwyn"
 
     def description(self) -> str:
-        return self.DESCRIPTION
+        return i18n.tr_known(self.DESCRIPTION)
 
     def version(self) -> mobase.VersionInfo:
         return mobase.VersionInfo(_MO2_VERSION, mobase.VersionScheme.REGULAR)
 
     def settings(self) -> list[mobase.PluginSetting]:
+        # MO2 reads these once, before init(): only a portable instance's language is known that early.
+        self._early_language()
         return [
             mobase.PluginSetting(
-                "open_window_on_start", "Open the Modlist Companion window when MO2 starts", False),
+                "open_window_on_start", i18n.tr("Open the Modlist Companion window when MO2 starts"), False),
             mobase.PluginSetting(
                 "alert_new_patches",
-                "Tell me in MO2 when a mod I install is what a patch I skipped was made for", True),
+                i18n.tr("Tell me in MO2 when a mod I install is what a patch I skipped was made for"), True),
         ]
+
+    def _early_language(self) -> None:
+        """Before init(): a portable instance keeps its ModOrganizer.ini beside MO2, two folders above this one."""
+
+        try:
+            if self._organizer is None:
+                folder = Path(__file__).resolve().parents[2]
+                if (folder / "portable.txt").is_file():
+                    i18n.apply_mo2_language(folder, _system_languages())
+        except Exception:
+            i18n.set_language("en")
+
+    def _read_language(self) -> None:
+        """Follow MO2's language (its ``ModOrganizer.ini``; MO2 has no Python API for it). Main thread only: MO2 asks
+        for the problem texts from another thread, which only reads the language kept here. English on any failure."""
+
+        try:
+            i18n.apply_mo2_language(self._organizer.basePath(), _system_languages())
+        except Exception as exc:
+            i18n.set_language("en")
+            print(f"[Modlist Companion] unable to read MO2's language: {exc}", file=sys.stderr)
 
     def _open_if_active(self, generation: int) -> None:
         if self._active and generation == self._lifecycle_generation:
@@ -1371,7 +1412,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         return self.DISPLAY_NAME
 
     def tooltip(self) -> str:
-        return self.TOOLTIP
+        return i18n.tr_known(self.TOOLTIP)
 
     def icon(self) -> QIcon:
         return QIcon()
@@ -1382,9 +1423,17 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
     def _open_window(self, highlight: list[tuple[str, str, str]] | None = None) -> None:
         if not self._active:
             return
+        self._read_language()
         self._ingest()
+        if self._window is not None and self._window_language != i18n.language():
+            # MO2's language changed while the window was closed: its fixed labels were made in the old one.
+            if not self._window.isVisible():
+                old, self._window = self._window, None
+                old.close()
+                old.deleteLater()
         if self._window is None:
             self._window = self._create_window()
+            self._window_language = i18n.language()
         if highlight:
             self._window.highlight_alerts(highlight)
         # A normal window beside MO2, not a dialog: MO2 stays usable while
@@ -1423,7 +1472,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         return [1] if self._runtime_error else []
 
     def _short_text(self, key: int) -> str:
-        return {1: "Modlist Companion encountered a runtime error"}.get(key, "")
+        return {1: i18n.tr("Modlist Companion encountered a runtime error")}.get(key, "")
 
     def _full_text(self, key: int) -> str:
         return {1: self._runtime_error}.get(key, "")
@@ -1476,13 +1525,13 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
     def shortDescription(self, key: int) -> str:
         group = self._alert_group(key)
         if group is not None:
-            return patch_alerts.describe_group(group)[0]
+            return patch_alerts.describe_group(group, i18n.trf)[0]
         return self._short_text(key)
 
     def fullDescription(self, key: int) -> str:
         group = self._alert_group(key)
         if group is not None:
-            _short, lines, advice = patch_alerts.describe_group(group)
+            _short, lines, advice = patch_alerts.describe_group(group, i18n.trf)
             # MO2 shows this in a rich-text box, which wraps only when the text has no line breaks of its own.
             return ("<p>" + "</p><p>".join(html.escape(line, quote=False) for line in lines)
                     + "</p><p>" + " ".join(html.escape(line, quote=False) for line in advice) + "</p>")
@@ -1503,5 +1552,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         except Exception as exc:
             print(f"[Modlist Companion] unable to settle the new-patch alert: {exc}", file=sys.stderr)
         self._close_problems_dialog()
-        self._open_window(highlight=[(row["event_id"], row["option_id"], group["mod_name"]) for row in group["rows"]])
+        # The mods' names joined in the user's language ("A and B" there is not always English's " and ").
+        names = patch_alerts.join_names(group.get("mods") or [group["mod_name"]], i18n.trf)
+        self._open_window(highlight=[(row["event_id"], row["option_id"], names) for row in group["rows"]])
         self._alerts_changed()

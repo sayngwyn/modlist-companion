@@ -103,14 +103,15 @@ class Env:
             self.app.setStyle(self.saved_style)
 
     # --- windows ---
-    def open(self, database: Path, scenario: scenarios.Scenario, theme: str, width: int, height: int):
+    def open(self, database: Path, scenario: scenarios.Scenario, theme: str, width: int, height: int, *, scanner=None):
         """A laid-out window showing the scenario, never shown on screen."""
 
         self.app.setPalette(self.dark if theme == "auto-dark" else self.light)
         window = self.win.LoggerWindow(
             database, load_order=lambda: scenario.load_order,
             profiles=(lambda: scenario.profiles) if scenario.profiles else None,
-            current_profile=(lambda: scenario.history_profile) if scenario.history_profile else None)
+            current_profile=(lambda: scenario.history_profile) if scenario.history_profile else None,
+            scanner=scanner)
         # The window wears sayngwyn when nothing is saved; the other pictures ask for their own mode.
         if theme != "sayngwyn":
             window.set_theme_mode(theme if theme in ("light", "dark") else "auto")
@@ -309,15 +310,21 @@ def contrast(env: Env, window, *, scroll_tree: bool = True) -> list[Finding]:
 def active_tree(window):
     """The list the window is showing: the installers' tree, or the list history's."""
 
-    return window.history.tree if getattr(window, "page", "") == "history" else window.tree
+    if getattr(window, "page", "") == "history":
+        return window.history.tree
+    return getattr(window, "tree", None)       # a dialog without a list (the scan dialog) has none
 
 
 def _tree_items(window):
-    return window.history.items() if getattr(window, "page", "") == "history" else window._items()
+    if getattr(window, "page", "") == "history":
+        return window.history.items()
+    return window._items() if hasattr(window, "_items") else []
 
 
 def _tree_contrast(env: Env, window, scroll: bool) -> list[Finding]:
     tree = active_tree(window)
+    if tree is None:
+        return []
     bar = tree.verticalScrollBar()
     viewport = tree.viewport()
     header = tree.header()
@@ -416,6 +423,8 @@ def _tree_cutoff(env: Env, window) -> list[Finding]:
     default (the code sets no eliding on purpose), which is reported once as a note."""
 
     tree = active_tree(window)
+    if tree is None:
+        return []
     header = tree.header()
     # The room a cell keeps around its text: the window's own themes pad items (10px in all); "Match MO2" leaves
     # items to MO2's theme, and then Qt's own margin applies (PM_FocusFrameHMargin + 1 on each side).
