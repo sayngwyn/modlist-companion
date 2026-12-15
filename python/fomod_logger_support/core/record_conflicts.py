@@ -10,9 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from collections import defaultdict
-from typing import Callable, Iterable
+from typing import Callable, Generator, Iterable
 import math
 import os
+import stat as stat_module
 import struct
 import time
 import zlib
@@ -24,6 +25,35 @@ class ScanError(ValueError):
 
 class ScanCancelled(Exception):
     pass
+
+
+class FatalScanError(ScanError):
+    """Stops the whole review (a limit that covers every plugin); a single unreadable file is never fatal."""
+
+
+class MasterError(ScanError):
+    """The plugin's masters are not all loaded before it. ``masters`` holds the names, as the file spells them,
+    that were not found earlier in the load order."""
+
+    def __init__(self, masters: list[str]):
+        super().__init__('missing or out-of-order master')
+        self.masters = list(masters)
+
+
+class UnreadableError(ScanError):
+    """The operating system refused or lost the file; ``missing`` is True when it is simply not there."""
+
+    def __init__(self, message: str, missing: bool = False):
+        super().__init__(message)
+        self.missing = missing
+
+
+class FileChangedError(ScanError):
+    """The file was modified while it was being read, so nothing read from it can be trusted."""
+
+
+class TooLargeError(ScanError):
+    """The file is bigger or slower than the review's safety limits allow."""
 
 
 @dataclass(frozen=True)
@@ -56,9 +86,9 @@ _NPC_REFS = {b'RNAM', b'TPLT', b'CNAM', b'VTCK'}
 
 def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
                 limits: Limits = Limits(), cancelled: Callable[[], bool] = lambda: False,
-                headers_only: bool = False, predecessors: set[str] | None = None,
+                headers_only: bool = False, validate_only: bool = False, predecessors: set[str] | None = None,
                 record_types: set[str] | None = None,
-                target_keys: set[tuple[str, int, str]] | None = None) -> Iterable[Record]:
+                target_keys: set[tuple[str, int, str]] | None = None) -> Generator[Record, None, None]:
     """Yield records in file order; errors invalidate the entire file's output.
 
     Names must be unique plugin filenames. Master-relative indices are resolved
@@ -74,7 +104,7 @@ def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
         if cancelled():
             raise ScanCancelled()
         if time.monotonic() - started > limits.seconds:
-            raise ScanError('time limit exceeded')
+            raise TooLargeError('time limit exceeded')
 
     def read_exact(stream, size: int) -> bytes:
         check()
@@ -112,7 +142,7 @@ def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
             before = os.fstat(stream.fileno())
             end = before.st_size
             if end > limits.max_file_bytes:
-                raise ScanError('file size limit exceeded')
+                raise TooLargeError('file size limit exceeded')
             head = read_exact(stream, 24)
             kind, size, flags = struct.unpack_from('<4sII', head)
             if kind != b'TES4' or size > limits.max_record_bytes or size > end - 24:
@@ -120,15 +150,20 @@ def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
             if flags & 0x00040000:
                 raise ScanError('compressed TES4 header')
             masters = []
+            master_spelling = []
             for field_kind, value in subfields(read_exact(stream, size)):
                 if field_kind == b'MAST':
                     if not value.endswith(b'\0') or not value[:-1] or b'\0' in value[:-1]:
                         raise ScanError('invalid master name')
-                    masters.append(value[:-1].decode('latin-1').casefold())
+                    master_spelling.append(value[:-1].decode('latin-1'))
+                    masters.append(master_spelling[-1].casefold())
             if len(masters) > 254 or len(set(masters)) != len(masters) or name in masters:
                 raise ScanError('invalid master list')
             if predecessors is not None and not predecessors.issuperset(masters):
-                raise ScanError('missing or out-of-order master')
+                raise MasterError([spelled for spelled, folded in zip(master_spelling, masters)
+                                   if folded not in predecessors])
+            if validate_only:
+                return      # the TES4 header and its masters are valid; no record or group is read
             groups: list[tuple[int, int, bytes]] = []
             count = 0
             while stream.tell() < end:
@@ -162,7 +197,7 @@ def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
                 origin = masters[idx] if idx < len(masters) else name
                 count += 1
                 if count > limits.max_records:
-                    raise ScanError('record limit exceeded')
+                    raise TooLargeError('record limit exceeded')
                 key = (origin, object_id, kind.decode('ascii'))
                 if ((record_types is not None or target_keys is not None)
                         and (not record_types or key[2] not in record_types)
@@ -188,7 +223,7 @@ def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
                         raise ScanError('invalid compressed record')
                     expected = struct.unpack_from('<I', data)[0]
                     if expected > limits.max_record_bytes:
-                        raise ScanError('decompressed size limit exceeded')
+                        raise TooLargeError('decompressed size limit exceeded')
                     dec = zlib.decompressobj()
                     try:
                         unpacked = dec.decompress(data[4:], expected + 1)
@@ -328,8 +363,10 @@ def iter_plugin(path: Path | str, plugin_name: str | None = None, *,
                 raise ScanError('truncated group')
             after = os.fstat(stream.fileno())
             if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
-                raise ScanError('file changed during scan')
-    except (OSError, struct.error) as exc:
+                raise FileChangedError('file changed during scan')
+    except OSError as exc:
+        raise UnreadableError(str(exc), isinstance(exc, FileNotFoundError)) from exc
+    except struct.error as exc:
         raise ScanError(str(exc)) from exc
 
 
@@ -389,15 +426,50 @@ def compare_records(records: Iterable[Record], active_order: Iterable[str], *,
     return results
 
 
+def _failure(name: str, exc: Exception, order: dict[str, int], display: dict[str, str]) -> dict:
+    """Why one plugin could not be used, as plain data (``reason`` is a code; the window words it).
+
+    not_found / unreadable: the operating system could not open it. masters: a master it needs is not active
+    (``missing``) or loads after it (``later``). changed / too_large: the file changed or exceeded a limit.
+    unsupported: damaged, truncated or a format this review does not read."""
+
+    info: dict = {'file': display.get(name, name), 'key': name, 'reason': 'unsupported', 'detail': str(exc)}
+    if isinstance(exc, MasterError):
+        info.update(reason='masters',
+                    missing=[m for m in exc.masters if m.casefold() not in order],
+                    later=[display.get(m.casefold(), m) for m in exc.masters
+                           if m.casefold() in order and order[m.casefold()] > order.get(name, -1)])
+    elif isinstance(exc, UnreadableError):
+        info['reason'] = 'not_found' if exc.missing else 'unreadable'
+    elif isinstance(exc, OSError):
+        info['reason'] = 'not_found' if isinstance(exc, FileNotFoundError) else 'unreadable'
+    elif isinstance(exc, FileChangedError):
+        info['reason'] = 'changed'
+    elif isinstance(exc, TooLargeError):
+        info['reason'] = 'too_large'
+    return info
+
+
 # Only overlapping non-game edits are candidates. Vanilla records supply context
 # when needed, without retaining the game's entire record database.
 def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: False, *,
                     max_keys: int = 300_000, max_results: int = 2000) -> dict:
-    files = {name.casefold(): Path(path) for _, name, path in snapshot['ordered']}
-    if len(files) != len(snapshot['ordered']) or not files:
-        raise ScanError('invalid active plugin list')
+    """Compare the active plugins' records.
+
+    One unreadable plugin never hides the others. Every file that could not be read completely is listed in
+    ``failures`` (nothing read from it is used) and the result says ``complete: False``. Rows are then
+    observations about the plugins that were read: ``winner`` is None and every classification is unknown,
+    because a plugin that could not be read may load later or change the same record."""
+
+    ordered = snapshot['ordered']
+    files = {name.casefold(): Path(path) for _, name, path in ordered}
+    if len(files) != len(ordered) or not files:
+        raise FatalScanError('invalid active plugin list')
+    display = {name.casefold(): name for _, name, _ in ordered}
+    order = {name: index for index, name in enumerate(files)}
     game = set(snapshot['base'])
-    errors: set[str] = set()
+    failures: dict[str, dict] = {}
+    header_only: list[str] = []      # game files whose header was validated but whose records were not read
     counts: dict[tuple, int] = {}
     cells: dict[tuple, list[str]] = defaultdict(list)
     stamps = {}
@@ -407,18 +479,34 @@ def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: Fals
         if cancelled():
             raise ScanCancelled()
         if time.monotonic() - start > 120:
-            raise ScanError('review time limit exceeded')
+            raise FatalScanError('review time limit exceeded')
         return False
 
     def stamp(path):
         st = path.stat()
         return st.st_size, st.st_mtime_ns
 
+    def fail(name: str, exc: Exception) -> None:
+        failures.setdefault(name, _failure(name, exc, order, display))
+
+    # An active plugin whose file is missing is reported, never skipped (game files included).
+    for name, path in files.items():
+        stop()
+        try:
+            if not stat_module.S_ISREG(path.stat().st_mode):
+                raise UnreadableError('the plugin path is not a file', True)
+        except (FileNotFoundError, NotADirectoryError):
+            fail(name, UnreadableError('the plugin file is not on disk', True))
+        except OSError as exc:        # access denied, a bad path, a locked share: not the same as "missing"
+            fail(name, UnreadableError(str(exc)))
+        except UnreadableError as exc:
+            fail(name, exc)
+
     seen: set[str] = set()
     links = 0
     for name, path in files.items():
         stop()
-        if name not in game:
+        if name not in game and name not in failures:
             keys, places = set(), set()
             try:
                 stamps[name] = stamp(path)
@@ -432,9 +520,11 @@ def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: Fals
                         if group in (6, 8, 9, 10) and master != name:
                             places.add((master, number, 'CELL'))
                     if len(keys) + len(places) > max_keys:
-                        raise ScanError('index limit exceeded')
-            except (OSError, ScanError):
-                errors.add(name)
+                        raise TooLargeError('index limit exceeded')
+            except FatalScanError:
+                raise
+            except (OSError, ScanError) as exc:
+                fail(name, exc)
             else:
                 for key in keys:
                     counts[key] = counts.get(key, 0) + 1
@@ -442,7 +532,7 @@ def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: Fals
                     cells[key].append(name)
                 links += len(places)
                 if len(counts) + links > max_keys:
-                    raise ScanError('index limit exceeded')
+                    raise FatalScanError('index limit exceeded')
         seen.add(name)
 
     candidates = sorted(k for k, count in counts.items() if count >= 2)
@@ -453,7 +543,7 @@ def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: Fals
     need_game = any(key[0] in game for key in targets)
     for name, path in files.items():
         stop()
-        if targets and name not in errors and (name not in game or need_game):
+        if targets and name not in failures and (name not in game or need_game):
             batch = []
             try:
                 if name not in stamps:
@@ -461,27 +551,54 @@ def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: Fals
                 for record in iter_plugin(path, name, target_keys=targets, predecessors=seen, cancelled=stop):
                     batch.append(record)
                     if len(data) + len(batch) > 20000:
-                        raise ScanError('record budget exceeded')
-            except (OSError, ScanError):
-                errors.add(name)
+                        raise FatalScanError('record budget exceeded')
+            except FatalScanError:
+                raise
+            except (OSError, ScanError) as exc:
+                fail(name, exc)
             else:
                 data.extend(batch)
+        elif name in game and name not in failures:
+            # Game files are read for records only when something needs them. Even then each one's header is
+            # validated here (a bounded read), so a damaged game file is never counted as checked.
+            probe = iter_plugin(path, name, predecessors=seen, cancelled=stop, validate_only=True)
+            try:
+                stamps[name] = stamp(path)       # watched by the same final change check as every other file
+                next(probe, None)
+            except FatalScanError:
+                raise
+            except (OSError, ScanError) as exc:
+                fail(name, exc)
+            else:
+                header_only.append(display.get(name, name))
+            finally:
+                probe.close()
         seen.add(name)
     for name, expected in stamps.items():
         stop()
+        if name in failures:
+            continue
         try:
-            if stamp(files[name]) != expected:
-                errors.add(name)
-        except OSError:
-            errors.add(name)
-    if errors:
-        # A missing later plugin could change every apparent winner.
-        return {'errors': sorted(errors), 'records': [], 'cells': [], 'limited': False}
-    results = {r['key']: r for r in compare_records(data, files, cancelled=stop)}
+            changed = stamp(files[name]) != expected
+        except OSError as exc:
+            fail(name, exc)
+        else:
+            if changed:
+                fail(name, FileChangedError('file changed during scan'))
+    header_only = [shown for shown in header_only if shown.casefold() not in failures]
+    complete = not failures
+    if failures:
+        # Nothing read from a failed file may be used, even if it was read before the failure showed up.
+        data = [record for record in data if record.plugin not in failures]
+    results = {r['key']: r for r in compare_records(data, files, complete=complete, cancelled=stop)}
     overlaps = []
     for key in candidates[:max_results]:
         stop()
-        item = results[key]
+        item = results.get(key)
+        if item is None:
+            continue
+        if failures and sum(1 for r in item['chain'] if r.plugin != key[0] and r.plugin not in game) < 2:
+            continue    # the second editing plugin could not be read: there is nothing left to compare
         # Independent edits are not necessarily preserved by the last plugin.
         # Report a combined result only when distinct earlier contributors are
         # needed to account for all supported changes carried by the winner.
@@ -494,11 +611,25 @@ def inspect_profile(snapshot: dict, cancelled: Callable[[], bool] = lambda: Fals
         item['reverted'] = [field for field, details in fields.items()
                             if details['classification'] != 'unknown' and details['edits']
                             and details['winning_value'] == details['baseline']]
+        if not complete:
+            item['incomplete'] = True
+            item['winner'] = None       # an unread plugin could load after this chain
+            for details in fields.values():
+                details.pop('winning_value', None)     # the values read stay; none is called the final one
         overlaps.append(item)
     overlaps.sort(key=lambda item: (item['classification'] != 'competing', not item['reverted']))
     locations = []
     for key in shared[:max_results]:
+        members = [name for name in cells[key] if name not in failures]
+        if len(members) < 2:
+            continue
         chain = results.get(key, {}).get('chain', [])
-        locations.append({'key': key, 'members': cells[key], 'fields': chain[-1].fields if chain else {}})
-    return {'errors': [], 'records': overlaps, 'cells': locations,
+        place = {'key': key, 'members': members, 'fields': chain[-1].fields if chain else {}}
+        if not complete:
+            place['incomplete'] = True
+        locations.append(place)
+    return {'errors': sorted(failures), 'failures': sorted(failures.values(), key=lambda f: order[f['key']]),
+            'records': overlaps, 'cells': locations, 'complete': complete,
+            'checked': len(files) - len(failures), 'total': len(files), 'header_only': header_only,
+            'records_read': len(files) - len(failures) - len(header_only),
             'limited': max(len(candidates), len(shared)) > max_results}

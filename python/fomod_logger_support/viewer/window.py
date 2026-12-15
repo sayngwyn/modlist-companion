@@ -1371,10 +1371,11 @@ class LoggerWindow(QWidget):
 
         faint = QBrush(self._colours["faint"])
         plain = event["plain"]
-        note = QTreeWidgetItem(item, [tr("Not installed through a logged installer, so there are no options to show.")])
+        note = QTreeWidgetItem(item, [tr("No logged installer")])
         note.setForeground(0, faint)
-        note.setToolTip(0, tr("Companion saw this mod's folder, not an installer's choices: the plugins and files "
-                              "below are what it found. The version and archive are on the row."))
+        note.setToolTip(0, tr("Not installed through a logged installer, so there are no options to show.") + "\n"
+                        + tr("Companion saw this mod's folder, not an installer's choices: the plugins and files "
+                             "below are what it found. The version and archive are on the row."))
         for plugin in plain.get("plugins", [])[:20]:
             masters = plugin.get("masters")
             row = QTreeWidgetItem(item, [trf("Plugin: {plugin}", plugin=plugin["name"])])
@@ -2032,6 +2033,8 @@ class LoggerWindow(QWidget):
                 return
             if self._duplicate_dialog is not None:
                 if self._duplicate_dialog.isVisible() and self._duplicate_dialog._deep == deep:
+                    if not self._duplicate_dialog.scanning:
+                        self._duplicate_dialog.rescan()      # a finished review may be out of date: read MO2 again
                     self._duplicate_dialog.raise_()
                     self._duplicate_dialog.activateWindow()
                     return

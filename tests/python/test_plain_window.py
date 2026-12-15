@@ -60,7 +60,10 @@ def test_opening_a_plain_mod_lists_where_it_came_from_its_plugins_and_its_files(
     window = _window(qt, _database(tmp_path, plain_event(tmp_path, archive="L.zip", version="1.0")))
     _open_all(window)
     texts = [item.text(0) for item in window._items()]
-    assert "Not installed through a logged installer, so there are no options to show." in texts
+    assert "No logged installer" in texts
+    assert "Not installed through a logged installer, so there are no options to show." not in texts   # tooltip only
+    note = next(item for item in window._items() if item.text(0) == "No logged installer")
+    assert note.toolTip(0).startswith("Not installed through a logged installer, so there are no options to show.")
     assert not any(t.startswith(("Version", "Archive", "Nexus")) for t in texts)       # the row and its tooltip say them
     plugin = next(item for item in window._items() if item.text(0) == "Plugin: Lantern.esp")
     assert plugin.text(1) == "needs Skyrim.esm"

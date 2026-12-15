@@ -2230,7 +2230,7 @@ def scenario_k(run: Run) -> Scenario:
     opened = run.window(expand=True)
     texts = [c[0] for c in tree_texts(tree_row(opened, plain))]
     s.check("opened, it says it has no options, lists its plugin and has a 'Files (3)' row",
-            "Not installed through a logged installer, so there are no options to show." in texts
+            "No logged installer" in texts
             and "Plugin: LT_Plain.esp" in texts and "Files (3)" in texts, str(texts))
     run.shot("k-plain-row")
 

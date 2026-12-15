@@ -132,7 +132,9 @@ def test_profile_reports_forwarded_changes_rollback_and_missing_files(tmp_path):
     assert not row['combined'] and row['classification'] == 'competing'
     last.write_bytes(last.read_bytes()[:-1])
     failed = inspect_profile(snap)
-    assert failed['errors'] == ['together.esp'] and not failed['records']
+    assert failed['errors'] == ['together.esp'] and not failed['complete']
+    row, = failed['records']       # First/Second are still compared, but nothing is claimed about a winner
+    assert row['winner'] is None and row['classification'] == 'unknown' and row['incomplete']
     with pytest.raises(ScanCancelled):
         inspect_profile(snap, lambda: True)
 
@@ -155,7 +157,9 @@ def test_profile_detects_shared_cell_from_child_groups_and_remaps_formids(tmp_pa
     assert row['fields']['NAME']['classification'] == 'unchanged'
     assert row['fields']['DATA']['classification'] == 'competing'
     snap['ordered'].pop(1)
-    assert inspect_profile(snap)['errors'] == ['last.esp']
+    out = inspect_profile(snap)
+    assert out['errors'] == ['last.esp'] and out['failures'][0]['reason'] == 'masters'
+    assert out['failures'][0]['missing'] == ['First.esp'] and out['failures'][0]['later'] == []
 
 
 def test_record_window_filters_and_checks_current_order(tmp_path, companion_qt):

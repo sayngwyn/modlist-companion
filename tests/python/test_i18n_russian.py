@@ -160,3 +160,34 @@ def test_a_few_known_wordings():
     assert i18n.tr("{names} and {last}", "a list of names") == "{names} и {last}"
     assert i18n.tr("Open the Modlist Companion window when MO2 starts") == \
         "Открывать окно Modlist Companion при запуске MO2"
+
+
+def test_counters_read_naturally_in_russian_for_1_2_5_11_21_22():
+    i18n.set_language("ru")
+    cases = [
+        (("{n} removed", "{n} removed", "options removed from an installer"), "Удалено: {n}"),
+        (("{n} renamed", "{n} renamed", "options renamed in an installer"), "Переименовано: {n}"),
+        (("−{n} unpicked", "−{n} unpicked", "options unpicked"), "Не выбрано: {n}"),
+    ]
+    for (one, other, context), want in cases:
+        for count in (1, 2, 5, 11, 21, 22):
+            assert i18n.trn(count, one, other, context) == want.format(n=count), (one, count)
+    added = {1: "+1 новый вариант", 2: "+2 новых варианта", 5: "+5 новых вариантов", 11: "+11 новых вариантов",
+             21: "+21 новый вариант", 22: "+22 новых варианта"}
+    for count, text in added.items():
+        assert i18n.trn(count, "+{n} new", "+{n} new", "new options") == text
+    off = {1: "1 плагин отключён", 2: "2 плагина отключено", 5: "5 плагинов отключено", 11: "11 плагинов отключено",
+           21: "21 плагин отключён", 22: "22 плагина отключено"}
+    for count, text in off.items():
+        assert i18n.trn(count, "{n} plugin switched off", "{n} plugins switched off") == text
+
+
+def test_new_review_texts_have_both_languages_and_the_right_plural_forms():
+    i18n.set_language("ru")
+    assert i18n.tr("Scan again") == "Проверить снова" and i18n.tr("No logged installer") == "Нет записанного установщика"
+    for count, text in ((1, "Ещё 1 плагин не удалось проверить"), (2, "Ещё 2 плагина не удалось проверить"),
+                        (5, "Ещё 5 плагинов не удалось проверить"), (11, "Ещё 11 плагинов не удалось проверить"),
+                        (21, "Ещё 21 плагин не удалось проверить"), (22, "Ещё 22 плагина не удалось проверить")):
+        assert i18n.trn(count, "{n} more plugin could not be checked", "{n} more plugins could not be checked") == text
+    i18n.set_language("en")
+    assert i18n.trn(1, "{n} more plugin could not be checked", "{n} more plugins could not be checked") == "1 more plugin could not be checked"

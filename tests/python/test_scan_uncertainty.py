@@ -116,8 +116,9 @@ def test_viewer_shows_saved_labels_without_option_checks(companion_qt, tmp_path)
     items = list(window._items())
     texts = [item.text(0) for item in items]
     assert 'Tall' in texts and 'Windy' in texts
-    assert not any(text.startswith(('âœ“', 'â—‹')) for text in texts)
-    assert any('archive used for this install is unknown' in text for text in texts)
+    assert not any(text.startswith(('✓', '○')) for text in texts)
+    assert any('archive used at install is unknown' in text and
+               'cannot be matched to options or files' in text for text in texts)
     assert any(item.text(1) == 'Saved as selected' for item in items)
     window.close()
     window.deleteLater()

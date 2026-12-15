@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Both editions now follow MO2’s Simplified Chinese and Traditional Chinese language settings. Restart MO2 after changing languages. The translations are new and have not yet had native-speaker review.
+- In Skyrim Special Edition, one unreadable plugin no longer clears the entire conflict review. Select a failed plugin for details. Incomplete comparisons leave the winner unknown. Use **Scan again** to refresh the results after checking the file and MO2 warnings.
+- Updated Russian option counts and shortened the label for mods without recorded installer choices. Hover over the label for the full explanation.
+
 ## 1.1.0
 
 New ways to review patches and return to an installer, in both editions.

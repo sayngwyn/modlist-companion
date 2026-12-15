@@ -13,9 +13,57 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel,
 from ..core import EventStore
 from ..core.patch_choices import PatchChoiceIndex
 from ..core.duplicate_patches import ScanCancelled, scan
-from ..core.record_conflicts import ScanCancelled as ReviewCancelled, inspect_profile
-from ..i18n import tr, trf
+from ..core.record_conflicts import FatalScanError, ScanCancelled as ReviewCancelled, inspect_profile
+from ..i18n import tr, trf, trn
 from .conflict_summary import summarize
+
+_FAILURE_ROWS = 200     # more unreadable plugins than this are summarized in one last row
+
+
+def _list_names(names, limit=8):
+    shown = ', '.join(names[:limit])
+    return shown if len(names) <= limit else trf('{names} and {count} more', 'a list of names cut short',
+                                                   names=shown, count=len(names) - limit)
+
+
+def _failure_text(info: dict) -> tuple[str, str, str]:
+    """(short reason, what happened, what to do) for one plugin the review could not read."""
+    plugin, reason = info['file'], info['reason']
+    if reason == 'not_found':
+        return (tr('file not found'),
+                tr('MO2 lists this plugin as active, but its file is not on disk.'),
+                tr('Check in MO2 that the mod that provides it is installed and enabled. Then choose Scan again.'))
+    if reason == 'unreadable':
+        return (tr('file could not be opened'),
+                tr('Windows did not let Modlist Companion open this plugin file.'),
+                tr('Check that no other program has the file locked and that you can read it. Then choose Scan again.'))
+    if reason == 'masters':
+        missing, later = info.get('missing', []), info.get('later', [])
+        what, todo = [], []
+        if missing:
+            what.append(trn(len(missing), '{plugin} needs a master that is not active: {masters}.',
+                            '{plugin} needs masters that are not active: {masters}.',
+                            plugin=plugin, masters=_list_names(missing)))
+        if later:
+            what.append(trn(len(later), '{plugin} needs a master that loads after it: {masters}.',
+                            '{plugin} needs masters that load after it: {masters}.',
+                            plugin=plugin, masters=_list_names(later)))
+        short = (tr('missing and misordered masters') if missing and later else
+                 tr('master not active') if missing else tr('master loads after it'))
+        return short, ' '.join(what), tr('Check this mod’s requirements and MO2’s warnings before changing anything. '
+                                         'Other plugins or saves may depend on it. Then choose Scan again.')
+    if reason == 'changed':
+        return (tr('changed while it was read'),
+                tr('The file changed while it was being read, so none of it was used.'),
+                tr('Wait for any tool that is writing plugins to finish. Then choose Scan again.'))
+    if reason == 'too_large':
+        return (tr('too large to review'),
+                tr('This plugin is larger or slower to read than the review safely allows, so it was skipped.'),
+                tr('The other plugins were still checked.'))
+    return (tr('damaged or unsupported file'),
+            tr('Modlist Companion could not read this file. It may be damaged or cut short, or this review may not support its format.'),
+            tr('Check the file, this mod’s requirements and MO2’s warnings before changing anything. '
+               'Other plugins or saves may depend on it. Then choose Scan again.'))
 
 
 def _signature(snapshot: dict) -> tuple:
@@ -98,6 +146,9 @@ class DuplicateDialog(QDialog):
             note = QLabel(tr('This scan looks for identical plugin files and patches that edit the same record. Keep both mods installed until you know what else they provide.'))
         note.setWordWrap(True)
         layout.addWidget(note)
+        self.intro = note
+        if deep:
+            note.hide()      # shown only once a finished scan has a result that this sentence is true of
         self.status = QLabel(tr('Checking active plugins and their load order…') if deep else tr('Checking installed plugins…'))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -108,7 +159,8 @@ class DuplicateDialog(QDialog):
             self.kind.setAccessibleName(tr('Filter by result'))
             self.kind.setEnabled(False)
             for key, label in [('all', tr('All results')), ('changes', tr('Different or restored values')),
-                               ('unknown', tr('Incomplete comparisons')), ('places', tr('Shared locations'))]:
+                               ('unknown', tr('Incomplete comparisons')), ('places', tr('Shared locations')),
+                               ('failed', tr('Files not checked'))]:
                 self.kind.addItem(label, key)
             filters.addWidget(self.kind)
             self.search = QLineEdit()
@@ -134,7 +186,8 @@ class DuplicateDialog(QDialog):
             self.details.setReadOnly(True)
             layout.addWidget(self.details, 1)
         links = QHBoxLayout()
-        links.addWidget(QLabel(tr('Installer choice')))
+        self._choice_label = QLabel(tr('Installer choice'))
+        links.addWidget(self._choice_label)
         self.choices = QComboBox()
         self.choices.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.choices.setMinimumContentsLength(18)
@@ -168,8 +221,13 @@ class DuplicateDialog(QDialog):
         controls.addWidget(self.show_second)
         controls.addStretch(1)
         self.stop_button = QPushButton(tr('Cancel scan'))
-        self.stop_button.clicked.connect(self._cancel.set)
+        self.stop_button.clicked.connect(lambda: self._cancel.set())
         controls.addWidget(self.stop_button)
+        self.rescan_button = QPushButton(tr('Scan again'))
+        self.rescan_button.setToolTip(tr('Read the current MO2 profile again and check it from scratch.'))
+        self.rescan_button.clicked.connect(self.rescan)
+        self.rescan_button.hide()
+        controls.addWidget(self.rescan_button)
         close = QPushButton(tr('Close'))
         close.clicked.connect(self.close)
         controls.addWidget(close)
@@ -177,36 +235,85 @@ class DuplicateDialog(QDialog):
         self._timer = QTimer(self)
         self._timer.setInterval(150)
         self._timer.timeout.connect(self._poll)
+        self._run = 0
+        self._start_scan()
+
+    @property
+    def scanning(self) -> bool:
+        return self._timer.isActive()
+
+    def _start_scan(self):
+        """Copy the current MO2 state and check it on a worker thread. A scan that is replaced by Scan again can
+        finish later, but its result is dropped."""
+        deep = self._deep
+        self._run += 1
+        run = self._run
+        cancel = self._cancel = threading.Event()
+        self._result = {}
+        self.stop_button.setEnabled(True)
+        self.stop_button.show()
+        self.rescan_button.hide()
         try:
-            self._stamp = snapshot(deep=True) if deep else snapshot()
+            self._stamp = self._snapshot(deep=True) if deep else self._snapshot()
             if self._stamp is None:
                 raise ValueError('MO2 list unavailable')
             self.inspect_button.setVisible(not deep and bool(self._stamp.get('can_inspect')))
+            self.inspect_button.setEnabled(False)
             initial = self._stamp
             database = self._database
+
             def work():
                 try:
-                    data = (inspect_profile(initial, self._cancel.is_set) if deep
-                            else scan(initial['providers'], self._cancel.is_set))
+                    data = (inspect_profile(initial, cancel.is_set) if deep
+                            else scan(initial['providers'], cancel.is_set))
                     try:
                         plugins = _result_plugins(data, deep, initial)
-                        data['links'] = _choices_for(database, initial, plugins, self._cancel.is_set)
+                        data['links'] = _choices_for(database, initial, plugins, cancel.is_set)
                     except ReviewCancelled:
                         raise
                     except Exception:
                         # Preserve independent plugin results if the installation history is unavailable.
                         data['link_error'] = True
-                    self._result = {'data': data}
+                    outcome = {'data': data}
                 except (ScanCancelled, ReviewCancelled):
-                    self._result = {'cancelled': True}
+                    outcome = {'cancelled': True}
                 except Exception as exc:
-                    self._result = {'error': str(exc)}
+                    # Only the review's own limit messages are shown; anything else may carry file paths.
+                    outcome = {'error': str(exc) if isinstance(exc, FatalScanError) else ''}
+                if run == self._run:
+                    self._result = outcome
             self._thread = threading.Thread(target=work, daemon=True)
             self._thread.start()
             self._timer.start()
         except Exception:
             self.status.setText(tr('The current MO2 profile could not be read. Try again after MO2 finishes refreshing.'))
             self.stop_button.setEnabled(False)
+            self.rescan_button.show()
+
+    def rescan(self):
+        """Throw away what is shown and check the profile as MO2 has it now."""
+        self._cancel.set()
+        self._timer.stop()
+        self._rows = []
+        self._attribution = {}
+        self._link_error = False
+        self._requested_key = None
+        self.list.clear()
+        self.status.setToolTip('')
+        if self._deep:
+            self.intro.hide()
+        self.status.setText(tr('Checking active plugins and their load order…') if self._deep
+                            else tr('Checking installed plugins…'))
+        self.technical.setChecked(False)
+        if self._deep:
+            self.details.clear()
+            self.kind.setEnabled(False)
+            self.search.setEnabled(False)
+            self.search.clear()
+            self.kind.setCurrentIndex(0)
+            self.count.clear()
+        self._selection_changed(-1)
+        self._start_scan()
 
     def _selection_changed(self, row: int):
         self.choices.clear()
@@ -220,6 +327,11 @@ class DuplicateDialog(QDialog):
                                  else tr('No matching installer choice recorded.'))
         self.choices.setEnabled(bool(options))
         self.show_choice.setEnabled(bool(options))
+        if self._deep:
+            # Nothing to open for a result without a recorded installer choice (or when nothing is selected).
+            for widget in (self._choice_label, self.choices, self.show_choice):
+                widget.setVisible(bool(options))
+            self.choice_note.setVisible(bool(options) and bool(self.choice_note.text()))
         self.technical.setEnabled(row >= 0)
         if self._deep:
             self._show_details()
@@ -270,18 +382,28 @@ class DuplicateDialog(QDialog):
             return
         self._timer.stop()
         self.stop_button.hide()
+        self.rescan_button.show()
+        self.status.setToolTip('')
+        if self._deep:
+            self.intro.hide()
         if self._cancel.is_set() or self._result.get('cancelled'):
             self.status.setText(tr('Scan cancelled.'))
             return
-        if self._result.get('error'):
-            self.status.setText(tr('The scan stopped before it could verify the results. Wait for MO2 to finish refreshing and try again.') + ' ' + self._result['error'])
+        if 'error' in self._result or 'data' not in self._result:
+            reasons = {'review time limit exceeded': tr('The review ran past its time limit.'),
+                       'index limit exceeded': tr('The active plugins hold more records than the review can compare at once.'),
+                       'record budget exceeded': tr('The active plugins hold more records than the review can compare at once.'),
+                       'invalid active plugin list': tr('MO2 did not give a usable list of active plugins.')}
+            why = reasons.get(str(self._result.get('error', '')), tr('The scan stopped unexpectedly.'))
+            self.status.setText(tr('The scan stopped before it could verify the results. Wait for MO2 to finish refreshing and try again.')
+                                + ' ' + why)
             return
         try:
             current = self._snapshot(deep=True) if self._deep else self._snapshot()
         except Exception:
             current = None
         if current is None or self._stamp is None or _signature(current) != _signature(self._stamp):
-            self.status.setText(tr('The profile or enabled mods changed during the scan. Close this window and scan again.'))
+            self.status.setText(tr('The profile or enabled mods changed during the scan. Choose Scan again.'))
             return
         self.inspect_button.setEnabled(True)
         result = self._result.pop('data')
@@ -373,10 +495,11 @@ class DuplicateDialog(QDialog):
             self.details.setPlainText(tr('No results match these filters. Clear the search and select All results.'))
 
     def _records(self, result):
-        if result['errors']:
-            self.status.setText(trf('Could not verify the load order. Check these plugins and their masters in MO2: {files}',
-                                    files=', '.join(result['errors'][:5])))
-            return
+        failures = result.get('failures')
+        if failures is None and result.get('errors'):
+            failures = [{'file': name, 'key': name.casefold(), 'reason': 'unsupported', 'detail': ''}
+                        for name in result['errors']]
+        failures = failures or []
         names = {name.casefold(): name for _, name, _ in (self._stamp or {})['ordered']}
 
         def value(v):
@@ -426,6 +549,29 @@ class DuplicateDialog(QDialog):
                 return trf('Level {level} · {item} × {count}', level=level, item=value(ref), count=count)
             return trf('List entries: {count}', count=len(v))
 
+        def add_failure(info):
+            short, what, todo = _failure_text(info)
+            title = '⚠ ' + trf('{file} — {reason}', file=info['file'], reason=short)
+            overview = [what, todo, '', tr('Comparisons for the other plugins do not show whether this plugin changes the same records.')]
+            detail = [info['file']]
+            if info.get('detail'):
+                detail.append(trf('Technical detail: {detail}', detail=info['detail']))
+            self._rows.append({'links': [], 'key': None, 'text': '\n'.join(detail), 'overview': '\n'.join(overview),
+                               'category': 'failed',
+                               'search': '\n'.join([title, what, todo, *detail]).casefold()})
+            self.list.addItem(title)
+            self.list.item(self.list.count() - 1).setToolTip(what)
+
+        for info in failures[:_FAILURE_ROWS]:
+            add_failure(info)
+        if len(failures) > _FAILURE_ROWS:
+            rest = failures[_FAILURE_ROWS:]
+            title = '⚠ ' + trn(len(rest), '{n} more plugin could not be checked', '{n} more plugins could not be checked')
+            listing = '\n'.join(f"{info['file']} — {_failure_text(info)[0]}" for info in rest)
+            self._rows.append({'links': [], 'key': None, 'text': listing, 'overview': listing, 'category': 'failed',
+                               'search': (title + '\n' + listing).casefold()})
+            self.list.addItem(title)
+        incomplete = tr('A plugin that could not be read may change this result.')
         for row in result['records']:
             summary = summarize(row, names)
             label = summary['title']
@@ -466,8 +612,12 @@ class DuplicateDialog(QDialog):
                 overview.extend(['', fields.get(field, field),
                                  trf('Final   {value}   ({plugin})', value=compact(field, last), plugin=names[row['winner']]),
                                  trf('Earlier   {value}   ({plugin})', value=compact(field, old), plugin=names[earlier])])
+            if row.get('incomplete'):
+                overview.extend(['', incomplete])
+                lines.append(incomplete)
             if not summary['changes']:
-                overview.extend(['', tr('Plugins in load order')])
+                overview.extend(['', tr('Plugins that were read, in load order') if row.get('incomplete')
+                                 else tr('Plugins in load order')])
                 overview.extend(names[record.plugin] for record in row['chain'])
             origins = ((self._stamp or {}).get('providers') or [{}])[0].get('origins', {})
             if any(info['edits'] for info in row['fields'].values()):
@@ -497,8 +647,20 @@ class DuplicateDialog(QDialog):
             if 'XCLC' in cell['fields']:
                 overview.append(trf('Map coordinates: {coords}', coords=value(cell['fields']['XCLC'])))
             overview.extend(names[n] for n in cell['members'])
+            if cell.get('incomplete'):
+                overview.extend(['', incomplete])
+                lines.append(incomplete)
             add(cell['key'], tr('Shared location'), lines, cell['members'], overview, 'places', cell['fields'].get('EDID'))
-        if self._rows:
+        found = sum(row['category'] != 'failed' for row in self._rows)
+        if failures:
+            # Never a word about a winner or about "no conflicts": the unread plugins could change either.
+            coverage = trn(len(failures), '{n} active plugin could not be checked. The results below cover only the plugins that were read. They do not show which plugin loads last, and any conflicts with the unread plugin are not shown.',
+                           '{n} active plugins could not be checked. The results below cover only the plugins that were read. They do not show which plugin loads last, and any conflicts with the unread plugins are not shown.')
+            coverage += ' ' + (trf('Comparisons from the plugins that were read: {count}.', count=found) if found
+                               else tr('Nothing could be compared among the plugins that were read.'))
+            self.status.setText(coverage)
+            self.status.setToolTip('\n'.join(info['file'] for info in failures))
+        elif self._rows:
             self.status.setText(trf('Only selected fields were checked. Records with different or restored values: {changed}.',
                                     changed=sum(r['category'] == 'changes' for r in self._rows)))
         else:
@@ -507,6 +669,8 @@ class DuplicateDialog(QDialog):
             self.status.setText(self.status.text() + ' ' + tr('Result limit reached. Some matches are omitted.'))
         self.kind.setEnabled(bool(self._rows))
         self.search.setEnabled(bool(self._rows))
+        # "Select a result to see which plugin loads last" is only true of a complete scan with such a result.
+        self.intro.setVisible(not failures and any(row['category'] in ('changes', 'other') for row in self._rows))
         self._filter(self.search.text())
         if self._requested_key:
             for index, item in enumerate(self._rows):
