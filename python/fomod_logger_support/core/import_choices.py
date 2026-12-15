@@ -35,6 +35,7 @@ from typing import Any
 
 from .choices_file import ChoicesFileError, MAX_FILE_BYTES, parse_choices_file, validate_choices_file
 from .export_choices import now_stamp
+from .storage import unverified_plus
 from .words import Trf, Trn, english_trf, english_trn
 
 RECORD_FORMAT = "fomod-companion-imported-choices"
@@ -193,7 +194,7 @@ def _own_keys(store: Any, instance_id: str) -> tuple[set[str], set[str]]:
 
     names, archives = set(), set()
     for event in store.history("", include_hidden=True):
-        if event["instance"]["id"] != instance_id or event.get("kind") == "plain":
+        if event["instance"]["id"] != instance_id or event.get("kind") == "plain" or unverified_plus(event):
             continue          # a mod without an installer made no choices: it is not a previous install
         mod = event["mod"]
         names.add(_key(mod["name"]))

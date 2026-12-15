@@ -47,6 +47,8 @@
           "type": "boolean",
           "description": "True when this event was rebuilt from the mod's download archive and the options picked, instead of being recorded by the installer while the user chose. Absent means it was recorded by the installer."
         },
+        "unverified_plus": { "type": "boolean", "description": "Read-time safety projection of an unverified Plus record." },
+        "saved_plus_record": { "type": "object", "description": "Original FOMOD Plus labels, without a verified archive mapping." },
         "reconstruction_notes": {
           "type": "array",
           "maxItems": 64,

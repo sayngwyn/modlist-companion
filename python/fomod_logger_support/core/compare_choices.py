@@ -177,34 +177,46 @@ def compare_installs(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     b_items = {path: (step, group, option) for step, group, option, path in option_walk(b)}
     partner = {new: old for old, new in matched if old in a_items and new in b_items}
     paired_a = set(partner.values())
-    a_steps = {_fold(step.get("name")): step for step in a.get("steps", [])}
-    b_steps = {_fold(step.get("name")): step for step in b.get("steps", [])}
+    def indexed_steps(event):
+        seen = {}
+        result = {}
+        for step in event.get("steps", []):
+            name = _fold(step.get("name"))
+            occurrence = seen.get(name, 0)
+            seen[name] = occurrence + 1
+            result[(name, occurrence)] = step
+        return result
 
-    pages: dict[tuple[str, int], dict[str, Any]] = {}      # (folded step name, occurrence) -> page
+    a_steps, b_steps = indexed_steps(a), indexed_steps(b)
+    step_keys = {id(step): key for steps in (a_steps, b_steps) for key, step in steps.items()}
+    pages: dict[tuple[str, int], dict[str, Any]] = {}
     page_order: list[dict[str, Any]] = []
-    group_of: dict[tuple[int, str, int], dict[str, Any]] = {}
+    group_of: dict[tuple[tuple[str, int], str, int], dict[str, Any]] = {}
+    group_keys = {}
 
-    def page_for(step: dict[str, Any], side: str) -> dict[str, Any]:
-        name = step.get("name", "")
-        key = (_fold(name), 0)
-        page = pages.get(key)
-        if page is None:
-            in_a, in_b = _fold(name) in a_steps, _fold(name) in b_steps
-            skipped_a = in_a and a_steps[_fold(name)].get("visible") is False
-            skipped_b = in_b and b_steps[_fold(name)].get("visible") is False
-            page = {"name": name, "in_a": in_a, "in_b": in_b, "skipped_a": skipped_a, "skipped_b": skipped_b,
-                    "groups": [], "status": SAME}
-            pages[key] = page
-            page_order.append(page)
-        return page
-
-    def group_for(page: dict[str, Any], group: dict[str, Any]) -> dict[str, Any]:
-        key = (id(page), _fold(group.get("name")), 0)
-        found = group_of.get(key)
-        if found is None:
-            found = group_of[key] = {"name": group.get("name", ""), "options": [], "status": SAME}
-            page["groups"].append(found)
-        return found
+    # Index even empty pages and groups, with independent occurrences within each page.
+    for steps, side in ((b_steps, "b"), (a_steps, "a")):
+        for key, step in steps.items():
+            if key not in pages:
+                sa, sb = a_steps.get(key), b_steps.get(key)
+                page = {"name": step.get("name", ""), "in_a": sa is not None, "in_b": sb is not None,
+                        "skipped_a": sa is not None and sa.get("visible") is False,
+                        "skipped_b": sb is not None and sb.get("visible") is False,
+                        "groups": [], "status": SAME}
+                pages[key] = page
+                page_order.append(page)
+            seen = {}
+            for group in step.get("groups", []):
+                name = _fold(group.get("name"))
+                occurrence = seen.get(name, 0)
+                seen[name] = occurrence + 1
+                group_key = (key, name, occurrence)
+                group_keys[id(group)] = group_key
+                if group_key not in group_of:
+                    group_of[group_key] = {"name": group.get("name", ""), "options": [], "status": SAME,
+                                           "in_a": False, "in_b": False}
+                    pages[key]["groups"].append(group_of[group_key])
+                group_of[group_key]["in_" + side] = True
 
     def entry(step_a, option_a, step_b, option_b) -> dict[str, Any]:
         skipped_a = step_a is not None and step_a.get("visible") is False
@@ -233,21 +245,13 @@ def compare_installs(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
         step_a = group_a = option_a = None
         if path in partner:
             step_a, group_a, option_a = a_items[partner[path]]
-        page = page_for(step_b, "b")
-        group = group_for(page, group_b)
+        group = group_of[group_keys[id(group_b)]]
         group["options"].append(entry(step_a, option_a, step_b, option_b))
     for path, (step_a, group_a, option_a) in a_items.items():
         if path in paired_a:
             continue
-        page = page_for(step_a, "a")
-        group = group_for(page, group_a)
-        group["options"].append(entry(step_a, option_a, b_steps.get(_fold(step_a.get("name"))), None))
-
-    # Pages with no options (an empty page) still count: they exist, or not, on each side.
-    for steps, side in ((b.get("steps", []), "b"), (a.get("steps", []), "a")):
-        for step in steps:
-            if (_fold(step.get("name")), 0) not in pages:
-                page_for(step, side)
+        group = group_of[group_keys[id(group_a)]]
+        group["options"].append(entry(step_a, option_a, b_steps.get(step_keys[id(step_a)]), None))
 
     counts = {"picks": 0, "offered": 0, "renamed": 0, "pages": 0, "options": 0}
     for page in page_order:
@@ -261,6 +265,7 @@ def compare_installs(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
         if page["status"] != SAME:
             differs = True
             counts["pages"] += 1
+        missing_group = False
         for group in page["groups"]:
             for option in group["options"]:
                 counts["options"] += 1
@@ -271,10 +276,14 @@ def compare_installs(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
                     counts["offered"] += 1
                 elif status == "renamed":
                     counts["renamed"] += 1
-            group["status"] = DIFFERENT if any(o["status"] not in (SAME, "skipped") for o in group["options"]) else SAME
+            missing = group["in_a"] != group["in_b"]
+            missing_group = missing_group or missing
+            group["status"] = DIFFERENT if missing or any(o["status"] not in (SAME, "skipped") for o in group["options"]) else SAME
             differs = differs or group["status"] != SAME
         if page["status"] == SAME and differs:
             page["status"] = DIFFERENT
+            if missing_group:
+                counts["pages"] += 1
     plain = plain_differences(a, b)
     counts["plain"] = plain["count"] if plain else 0
     differs = counts["picks"] or counts["offered"] or counts["renamed"] or counts["pages"] or counts["plain"]
@@ -323,9 +332,9 @@ def describe(result: dict[str, Any], trf: Trf = english_trf, trn: Trn = english_
             return trf("One was installed through an installer and the other was not; the version and the archive "
                        "differ.")
         if plain["version_differs"]:
-            return trf("One was installed through an installer and the other was not; the version differ.")
+            return trf("One was installed through an installer and the other was not; the version differs.")
         if plain["archive_differs"]:
-            return trf("One was installed through an installer and the other was not; the archive differ.")
+            return trf("One was installed through an installer and the other was not; the archive differs.")
         return trf("One was installed through an installer and the other was not.")
     if result["status"] == SAME:
         return trf("The choices are identical.")
@@ -333,7 +342,7 @@ def describe(result: dict[str, Any], trf: Trf = english_trf, trn: Trn = english_
     if counts["picks"]:
         only_a = sum(1 for page in result["pages"] for group in page["groups"] for o in group["options"]
                      if o["status"] == "picked-a")
-        parts.append(trn(counts["picks"], "{n} pick differ ({a} only in A, {b} only in B)",
+        parts.append(trn(counts["picks"], "{n} pick differs ({a} only in A, {b} only in B)",
                          "{n} picks differ ({a} only in A, {b} only in B)", a=only_a, b=counts["picks"] - only_a))
     else:
         parts.append(trf("The picks are the same"))
@@ -342,7 +351,7 @@ def describe(result: dict[str, Any], trf: Trf = english_trf, trn: Trn = english_
     if counts["renamed"]:
         parts.append(trn(counts["renamed"], "{n} option labelled differently", "{n} options labelled differently"))
     if counts["pages"]:
-        parts.append(trn(counts["pages"], "{n} page differ between the installers",
+        parts.append(trn(counts["pages"], "{n} page differs between the installers",
                          "{n} pages differ between the installers"))
     return trf("{parts}.", "a sentence made of parts", parts="; ".join(parts))
 

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .choices_file import FORMAT_ID, FORMAT_VERSION
+from .storage import unverified_plus
 
 _DOMAIN = re.compile(r"[a-z0-9]{1,64}")
 _GROUP_WORDS = {
@@ -89,7 +90,8 @@ def build_choices_file(events: Iterable[dict[str, Any]], *, game: str = "", nexu
                        instance_label: str = "", exported_at: str | None = None) -> dict[str, Any]:
     """The choices file for these events (as ``current_events`` returns them), mods in name order."""
 
-    mods = sorted((_mod_entry(event) for event in events), key=lambda mod: (mod["name"].casefold(), mod["name"]))
+    mods = sorted((_mod_entry(event) for event in events
+                   if not unverified_plus(event)), key=lambda mod: (mod["name"].casefold(), mod["name"]))
     return {
         "format": FORMAT_ID,
         "format_version": FORMAT_VERSION,

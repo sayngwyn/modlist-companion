@@ -291,7 +291,7 @@ def test_a_record_and_its_archive_make_the_full_event(tmp_path):
 def test_a_gone_or_unreadable_archive_leaves_the_names(tmp_path):
     gone = plus_jobs.run_job(_job(tmp_path, archive=tmp_path / "downloads" / "missing.zip"))
     assert gone.mode == plus_jobs.NAMES_ONLY and "no longer there" in gone.reason
-    assert _options(gone.event) == {"Tall": True, "Windy": True, "Village patch": False}
+    assert gone.event["steps"] == [] and gone.event["source"]["saved_plus_record"] == SKIP_VILLAGE
     assert gone.event["installer"]["name"] == plus_jobs.NAMES_ONLY_INSTALLER
     assert gone.event["source"]["reconstructed"] is True
     assert "only the option names" in " ".join(gone.event["source"]["reconstruction_notes"])
@@ -400,7 +400,7 @@ def test_without_the_archive_the_install_is_stored_with_the_names(tmp_path, monk
     plugin.manual.run_pending()
     [event] = _events(plugin)
     assert event["installer"]["name"] == plus_jobs.NAMES_ONLY_INSTALLER
-    assert _options(event) == {"Tall": True, "Windy": True, "Village patch": False}
+    assert event["steps"] == [] and event["source"]["saved_plus_record"] == SKIP_VILLAGE
     assert plugin.activeProblems() == []                            # no archive is not a failure
 
 
@@ -586,14 +586,14 @@ def test_the_scan_rebuilds_in_the_background_with_progress_and_ends_with_a_summa
     plugin.manual.run_pending()
     assert plugin._scanner.running is False
     [summary] = done
-    assert (summary.total, summary.rebuilt, summary.names_only, summary.failed, summary.plain) == (3, 2, 0, 0, 1)
-    assert summary.cancelled is False and "3 of 3 mods: 1 recorded as installed without an installer, 2 rebuilt" in summary.message()
+    assert (summary.total, summary.rebuilt, summary.names_only, summary.failed, summary.plain) == (3, 0, 2, 0, 1)
+    assert summary.cancelled is False and "3 of 3 mods: 1 recorded as installed without an installer, 2 with saved labels only" in summary.message()
     assert [p[:2] for p in progress] == [(0, 3), (1, 3), (1, 3), (2, 3), (2, 3), (3, 3)]
     assert sorted({p[2] for p in progress}) == ["LiveTest Grass", "Other Grass", "Plain"]
     assert {e["mod"]["name"] for e in _events(plugin)} == {"LiveTest Grass", "Other Grass", "Plain"}
     assert all(e["source"].get("reconstructed") for e in _events(plugin) if e["mod"]["name"] != "Plain")
     assert [e["kind"] for e in _events(plugin) if e["mod"]["name"] == "Plain"] == ["plain"]
-    assert "installed before Modlist Companion saw it" in _events(plugin, "LiveTest Grass")[0]["source"]["reconstruction_notes"][0]
+    assert _events(plugin, "LiveTest Grass")[0]["source"]["saved_plus_record"] == SKIP_VILLAGE
     assert plugin.window.refreshes >= 2
     assert plugin._scanner.count() == 0                             # now every one has an install
     again = []
@@ -626,7 +626,7 @@ def test_a_scan_never_overwrites_an_install_made_in_the_meantime(tmp_path, monke
     plugin.manual.pending.reverse()                                 # and its rebuild finishes first
     plugin.manual.run_pending()
     assert len(_events(plugin, "LiveTest Grass")) == 1              # the install; the scan did not add its own
-    assert done[0].skipped == 1 and done[0].rebuilt == 1 and done[0].plain == 1
+    assert done[0].skipped == 1 and done[0].names_only == 1 and done[0].plain == 1
 
 
 def test_scan_counts_names_only_failures_and_a_store_that_breaks(tmp_path):
@@ -647,7 +647,7 @@ def test_scan_counts_names_only_failures_and_a_store_that_breaks(tmp_path):
     summary = done[0]
     assert (summary.names_only, summary.failed, summary.total) == (1, 2, 3)
     assert stored == ["A"] and any("database is locked" in p for p in summary.problems)
-    assert "1 with option names only" in summary.message() and "2 could not be read" in summary.message()
+    assert "1 with saved labels only" in summary.message() and "2 could not be read" in summary.message()
     assert scanner.start(lambda *a: None, lambda _s: None) is not None
     assert ScanSummary(total=0).message().startswith("Every mod")
 
@@ -676,7 +676,7 @@ def test_switching_the_plugin_off_stops_a_scan_and_a_new_one_can_start_after_swi
     finished = []
     assert plugin._scanner.start(lambda *a: None, finished.append) is not None
     plugin.manual.run_pending()
-    assert finished and finished[0].rebuilt == 2 and plugin._scanner.running is False
+    assert finished and finished[0].names_only == 2 and plugin._scanner.running is False
 
 
 def test_a_cancelled_scan_stops_a_read_that_is_under_way(tmp_path):

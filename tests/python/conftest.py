@@ -89,3 +89,21 @@ def clone_event(installation_event):
         return deepcopy(installation_event)
 
     return clone
+
+
+@pytest.fixture(scope="module")
+def companion_qt():
+    """Boot the bundled Qt through the gallery helper before constructing any widgets."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from gallery import qtenv
+
+    if qtenv.load() is None:
+        pytest.skip("needs MO2's bundled PyQt6 (set FOMOD_LOGGER_MO2_ROOT)")
+    from PyQt6.QtWidgets import QApplication
+    from fomod_logger_support.viewer.window import LoggerWindow
+
+    yield QApplication.instance(), LoggerWindow, qtenv
+    assert not qtenv.desktop_windows()

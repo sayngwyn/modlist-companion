@@ -11,6 +11,7 @@ import json
 import re
 import sqlite3
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -294,6 +295,31 @@ def _files(item: dict[str, Any], path: str) -> None:
         _flag(item["files_truncated"], f"{path}.files_truncated")
 
 
+def unverified_plus(event: dict[str, Any]) -> bool:
+    """A Plus record whose labels cannot safely identify the archive's option rows."""
+    source = event.get("source", {})
+    if source.get("reconstructed") is not True:
+        return False
+    if (source.get("scanned") is True or source.get("unverified_plus") is True or "saved_plus_record" in source
+            or event.get("installer", {}).get("name") == "Modlist Companion (names saved by FOMOD Plus)"):
+        return True
+    # Old live Plus reconstructions did not preserve the original label list. If a selected
+    # label has duplicate rows, the saved name never identified which row was selected.
+    steps = event.get("steps", [])
+    step_names = Counter(step.get("name") for step in steps)
+    for step in steps:
+        groups = step.get("groups", [])
+        group_names = Counter(group.get("name") for group in groups)
+        for group in groups:
+            options = group.get("options", [])
+            selected = [option for option in options if option.get("selected") is True]
+            names = Counter(option.get("name") for option in options)
+            if selected and (step_names[step.get("name")] > 1 or group_names[group.get("name")] > 1
+                             or any(names[option.get("name")] > 1 for option in selected)):
+                return True
+    return False
+
+
 def validate_event(event: Any) -> dict[str, Any]:
     """Check the invariants ingestion, search and the viewer rely on."""
 
@@ -311,6 +337,12 @@ def validate_event(event: Any) -> dict[str, Any]:
     source = _object(root["source"], "source", ("archive", "reinstallation"))
     _text(source["archive"], "source.archive")
     _flag(source["reinstallation"], "source.reinstallation")
+    if "saved_plus_record" in source:
+        from ..plus.record import parse_record, RecordError
+        try:
+            parse_record(json.dumps(source["saved_plus_record"]))
+        except (RecordError, TypeError, ValueError) as error:
+            raise EventValidationError(f"source.saved_plus_record is invalid: {error}") from error
     mod = _object(root["mod"], "mod", ("name", "version", "nexus_id"))
     _text(mod["name"], "mod.name", required=True)
     _text(mod["version"], "mod.version")
@@ -877,6 +909,20 @@ class EventStore:
     @staticmethod
     def _unpack(row: sqlite3.Row) -> dict[str, Any]:
         event = json.loads(row["raw_json"])
+        source = event.get("source", {})
+        if unverified_plus(event):
+            source["unverified_plus"] = True
+            # Old names-only scans contain the original labels; archive rebuilds do not.
+            if "saved_plus_record" not in source and event.get("installer", {}).get("name") == "Modlist Companion (names saved by FOMOD Plus)":
+                source["saved_plus_record"] = {"steps": [
+                    {"name": s["name"], "groups": [
+                        {"name": g["name"],
+                         "plugins": [o["name"] for o in g["options"] if o["selected"]],
+                         "deselected": [o["name"] for o in g["options"] if not o["selected"]]}
+                        for g in s["groups"]]} for s in event["steps"]]}
+            event["steps"] = []
+            event.pop("required_files", None)
+            event.pop("automatic_installs", None)
         if row["name_override"] is not None:
             event["mod"]["recorded_name"] = event["mod"]["name"]
             event["mod"]["name"] = row["name_override"]

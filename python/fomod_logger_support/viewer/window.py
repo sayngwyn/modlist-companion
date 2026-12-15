@@ -35,7 +35,7 @@ from ..core.file_origin import detail as origin_detail
 from ..core.file_origin import shown_label
 from ..core.missed_patches import item_label
 from ..core.patch_alerts import join_names
-from ..core.storage import EventStore
+from ..core.storage import unverified_plus, EventStore
 from ..i18n import tr, tr_known, trf, trn
 from . import model, theme
 from .compare_dialog import CompareDialog
@@ -411,12 +411,15 @@ class LoggerWindow(QWidget):
                  on_changed: Callable[[], None] | None = None,
                  geometry_file: Path | None = None,
                  instance_id: Callable[[], str] | None = None,
+                 reinstall: Callable[[str, str], str] | None = None,
                  game: Callable[[], dict[str, str]] | None = None,
                  profiles: Callable[[], dict[str, Any] | None] | None = None,
                  can_import: bool = True,
                  scanner: Any = None,
                  edition_label: str = "",
-                 current_profile: Callable[[], str] | None = None):
+                 current_profile: Callable[[], str] | None = None,
+                 duplicate_snapshot: Callable[[], dict | None] | None = None,
+                 personal_paths: Callable[[str], tuple[Path | None, Path | None]] | None = None):
         """``can_import`` False hides the choices-file import (an edition whose installer cannot replay it);
         ``scanner`` (see ``plus/scan.py``) adds "Scan existing mods…"; ``edition_label`` is added to the window title;
         ``current_profile`` says which MO2 profile is in use (the "List history" page starts on it)."""
@@ -437,11 +440,21 @@ class LoggerWindow(QWidget):
         # The MO2 instance this window runs in and the managed game ({"name", "nexus_domain"}), when the
         # plugin can say; export and import use them.
         self._instance_id = instance_id
+        self._reinstall_callback = reinstall
+        self._reinstall_busy = False
         self._game = game
         # Which of this instance's profiles have each mod enabled (core/compare_choices.read_profiles), when the
         # plugin can say. ``_profile_serial`` changes when what it reports does, so the list redraws.
         self._profiles = profiles
         self._current_profile = current_profile
+        self._personal_paths = personal_paths
+        self._duplicate_snapshot = duplicate_snapshot
+        self._duplicate_dialog = None
+        try:
+            self._can_inspect_records = bool(duplicate_snapshot and game and
+                                             game().get("nexus_domain", "").casefold() == "skyrimspecialedition")
+        except Exception:
+            self._can_inspect_records = False
         self._page = "installers"
         self._can_import = can_import
         self._scanner = scanner
@@ -587,6 +600,21 @@ class LoggerWindow(QWidget):
         bar.addWidget(self.toggle_all)
         page_layout.addLayout(bar)
 
+        self.selected_mod_row = QWidget()
+        selected_row = QHBoxLayout(self.selected_mod_row)
+        selected_row.setContentsMargins(0, 0, 0, 0)
+        self.selected_mod_label = _plain("", wrap=True)
+        selected_row.addWidget(self.selected_mod_label, 1)
+        self.personal_button = _named(QPushButton(tr("My choices…")), "tool")
+        self.personal_button.setToolTip(tr("Record what you remember, plan your next install or compare files."))
+        self.personal_button.clicked.connect(self._personal_selected)
+        selected_row.addWidget(self.personal_button)
+        self.reinstall_button = _named(QPushButton(tr("Reinstall…")), "action")
+        self.reinstall_button.clicked.connect(self._reinstall_selected)
+        selected_row.addWidget(self.reinstall_button)
+        self.selected_mod_row.hide()
+        page_layout.addWidget(self.selected_mod_row)
+
         # A quiet line (not a dialog) for mods the window has no record of yet; it comes and goes with the scan.
         self.scan_hint = QWidget()
         hint_row = QHBoxLayout(self.scan_hint)
@@ -634,6 +662,7 @@ class LoggerWindow(QWidget):
         self.tree.customContextMenuRequested.connect(self._context_menu)
         self.tree.itemDoubleClicked.connect(self._double_clicked)
         self.tree.itemClicked.connect(self._clicked)
+        self.tree.itemSelectionChanged.connect(self._selected_mod_changed)
         self.tree.itemExpanded.connect(lambda item: self._track_expanded(item, True))
         self.tree.itemCollapsed.connect(lambda item: self._track_expanded(item, False))
         viewport = self.tree.viewport()
@@ -664,7 +693,7 @@ class LoggerWindow(QWidget):
             tr("Mods you updated or reinstalled whose installer now offers something different."), "changes")
         self.review_box, self.review_list, self.review_count = self._section(tr("To revisit"), "", "revisit")
         self.cross_box, self.cross_list, self.cross_count = self._section(
-            tr("Cross-patches"), tr("Options that several of your installers offer."), "cross")
+            tr("Cross-patches"), tr("Check installed plugins or compare options offered by several installers."), "cross")
         self.problem_box, self.problem_list, _count = self._section(
             tr("Problems"), tr("These event files couldn't be read."), "missed", key="problems")
         self.side.addStretch(1)
@@ -1159,6 +1188,8 @@ class LoggerWindow(QWidget):
     def _render_tree(self) -> None:
         self._drawn_signature = self._tree_signature()
         scroll = self.tree.verticalScrollBar().value()
+        selected = self.tree.selectedItems()
+        selected_data = selected[0].data(0, _ROLE) if selected else None
         self.tree.setUpdatesEnabled(False)
         self.tree.blockSignals(True)
         self.tree.clear()
@@ -1190,6 +1221,8 @@ class LoggerWindow(QWidget):
                 status.append(tr("Reminder set"))
                 colour = "missed" if misses else "mark"
             plain = model.is_plain(event)
+            if unverified_plus(event):
+                status.append(tr("Saved labels only"))
             if plain:
                 # Quiet: nothing to pick, so nothing asks for attention; the archive says where it came from.
                 status.append(tr("no installer options"))
@@ -1278,6 +1311,11 @@ class LoggerWindow(QWidget):
             self.empty_state.hide()
         self.tree.blockSignals(False)
         self.tree.setUpdatesEnabled(True)
+        if selected_data:
+            restored = self._find(*selected_data)
+            if restored is not None:
+                self.tree.setCurrentItem(restored)
+        self._selected_mod_changed()
         self.tree.verticalScrollBar().setValue(scroll)
         self._update_toggle_label()
 
@@ -1287,6 +1325,27 @@ class LoggerWindow(QWidget):
         item.takeChildren()
         if model.is_plain(event):
             self._populate_plain(item, event)
+            return
+        source = event["source"]
+        if unverified_plus(event):
+            saved = source.get("saved_plus_record")
+            message = (tr("FOMOD Plus saved these names. The archive used at install is unknown, so they cannot be matched to options or files.")
+                       if saved is not None and source.get("scanned") is True else
+                       tr("FOMOD Plus saved these names. They cannot be matched reliably to options or files.")
+                       if saved is not None else
+                       tr("This older record did not preserve the names saved by FOMOD Plus. Its option matches cannot be verified."))
+            QTreeWidgetItem(item, [message])
+            if saved is not None:
+                for step in saved.get("steps", []):
+                    page = QTreeWidgetItem(item, [str(step.get("name", ""))])
+                    page.setExpanded(True)
+                    for group in step.get("groups", []):
+                        section = QTreeWidgetItem(page, [str(group.get("name", ""))])
+                        section.setExpanded(True)
+                        for key, description in (("plugins", tr("Saved as selected")), ("deselected", tr("Saved as deselected"))):
+                            for name in group.get(key, []):
+                                row = QTreeWidgetItem(section, [name, description])
+                                row.setForeground(1, QBrush(self._colours["faint"]))
             return
         searching = bool(self.state.query.strip()) and event["event_id"] not in self._show_all
         shown = self._add_choices(item, event, only_matches=searching)
@@ -1835,6 +1894,8 @@ class LoggerWindow(QWidget):
         actions: list[tuple[str, Callable[[], Any]]] = [
             (tr("Show", "a card button: show it in the list"),
              lambda i=item: self.navigate(i["event_id"], i["option_id"]))] if self._listed(item["event_id"]) else []
+        if self._reinstall_callback is not None and self._eligible_reinstall_event(self._event(item["event_id"])):
+            actions.append((tr("Reinstall…"), lambda i=item: self._reinstall_event(i["event_id"])))
         if reminder:
             actions.append((tr("Edit reminder"),
                             lambda r=reminder: self.edit_reminder(r["original_event"], r["option_id"])))
@@ -1935,6 +1996,16 @@ class LoggerWindow(QWidget):
 
     def _render_cross_patches(self) -> None:
         self._clear(self.cross_list)
+        if (self._duplicate_snapshot is not None and self.state.view == "current"
+                and (not self.state.instance or self.state.instance == self._this_instance())):
+            if self._can_inspect_records:
+                conflicts = QPushButton(tr("Review plugin conflicts…"))
+                conflicts.setObjectName("reviewPluginConflicts")
+                conflicts.clicked.connect(lambda: self._review_installed_patches(deep=True))
+                self.cross_list.addWidget(conflicts)
+            button = QPushButton(tr("Check for duplicate patches…"))
+            button.clicked.connect(self._review_installed_patches)
+            self.cross_list.addWidget(button)
         if self.state.view != "current":
             self._hint(self.cross_list, tr("Turn off “Show every install” under More to compare."))
             return
@@ -1953,6 +2024,21 @@ class LoggerWindow(QWidget):
             self._fold(self.cross_list, "cross-quiet",
                        trn(len(quiet), "Picked everywhere or nowhere ({n})", "Picked everywhere or nowhere ({n})",
                            "cross-patches"), quiet, self._cross_block)
+
+    def _review_installed_patches(self, *, deep: bool = False) -> None:
+        from .duplicate_dialog import DuplicateDialog
+        if self._duplicate_snapshot is not None:
+            if deep and not self._can_inspect_records:
+                return
+            if self._duplicate_dialog is not None:
+                if self._duplicate_dialog.isVisible() and self._duplicate_dialog._deep == deep:
+                    self._duplicate_dialog.raise_()
+                    self._duplicate_dialog.activateWindow()
+                    return
+                self._duplicate_dialog.close()
+                self._duplicate_dialog.deleteLater()
+            self._duplicate_dialog = DuplicateDialog(self, self._duplicate_snapshot, deep=deep)
+            self._duplicate_dialog.show()
 
     def _cross_block(self, layout: QVBoxLayout, patch: dict[str, Any]) -> None:
         heading = _named(_plain(patch["option"], wrap=True), "cardTitle")
@@ -1978,6 +2064,143 @@ class LoggerWindow(QWidget):
                                           f"{problem.get('error') or tr('unknown error')}")
 
     # ---------- actions ----------
+
+    def _eligible_reinstall_event(self, event: dict[str, Any]) -> bool:
+        if self._reinstall_callback is None or self.state.view != "current" or self._instance_id is None:
+            return False
+        try:
+            instance = self._instance_id()
+            return bool(instance and (not self.state.instance or self.state.instance == instance)
+                        and event.get("instance", {}).get("id") == instance and not event.get("removed_at")
+                        and event.get("source", {}).get("archive"))
+        except Exception:
+            return False
+
+    def _current_reinstall_event(self, name: str, event_id: str = "") -> dict[str, Any] | None:
+        """Recheck the database, never trusting a stale row or a historical view."""
+        if self._reinstall_callback is None or self.state.view != "current" or self._instance_id is None:
+            return None
+        try:
+            instance = self._instance_id()
+            if not instance or (self.state.instance and self.state.instance != instance):
+                return None
+            with EventStore(self._database) as store:
+                event = store.newest_for_mod(instance, name)
+            if (not event or event["mod"]["name"] != name or not self._eligible_reinstall_event(event)
+                    or (event_id and event["event_id"] != event_id)):
+                return None
+            return event
+        except Exception:
+            return None
+
+    def _reinstall_event(self, event_id: str) -> None:
+        event = self._event(event_id)
+        self._start_reinstall(event["mod"]["name"], event_id)
+
+    def _reinstall_mod(self, mod_name: str) -> None:
+        """Reinstall a current mod by its exact name, for cross-patch actions."""
+        self._start_reinstall(mod_name)
+
+    def _start_reinstall(self, name: str, event_id: str = "") -> None:
+        if self._reinstall_busy:
+            return
+        self._reinstall_busy = True
+        try:
+            event = self._current_reinstall_event(name, event_id)
+            if event is None:
+                self._tell("warning", tr("This mod is no longer a current install in this MO2 instance."))
+                return
+            with self._modal_scope():
+                answer = QMessageBox.question(self, "Modlist Companion",
+                    trf("Open the installer for {mod}? Keep the same mod name to get MO2’s merge or replace prompt.", mod=name),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            if self._current_reinstall_event(name, event["event_id"]) is None:
+                self._tell("warning", tr("This mod is no longer a current install in this MO2 instance."))
+                return
+            with self._modal_scope():
+                try:
+                    result = self._reinstall_callback(name, event["source"]["archive"]) if self._reinstall_callback else "mod"
+                except Exception:
+                    result = "error"
+            if result:
+                message = (tr("MO2 no longer has this installed mod.") if result == "mod" else
+                           tr("The archive is missing or differs from the one recorded. Check this mod’s download in MO2.")
+                           if result == "archive" else tr("Couldn't open the installer in MO2."))
+                self._tell("warning", message)
+        finally:
+            self._reinstall_busy = False
+
+    def _selected_mod_changed(self) -> None:
+        selected = self.tree.selectedItems()
+        item = selected[0] if selected else None
+        while item is not None and not (item.data(0, _ROLE) and item.data(0, _ROLE)[0] == _EVENT):
+            item = item.parent()
+        data = item.data(0, _ROLE) if item is not None else None
+        event = self._event(data[1]) if data else None
+        valid = bool(event and self._eligible_reinstall_event(event))
+        personal = bool(event and self._personal_here(event))
+        self.selected_mod_row.setVisible(valid or personal)
+        self.personal_button.setVisible(personal)
+        self.reinstall_button.setVisible(valid)
+        self.personal_button.setProperty("event_id", event["event_id"] if personal and event else None)
+        self.reinstall_button.setProperty("event_id", event["event_id"] if valid and event else None)
+        if (valid or personal) and event:
+            self.selected_mod_label.setText(event["mod"]["name"])
+
+    def _personal_here(self, event: dict[str, Any]) -> bool:
+        try:
+            return bool(self._instance_id and self._current_profile and
+                        event.get("instance", {}).get("id") and
+                        event["instance"]["id"] == self._instance_id())
+        except Exception:
+            return False
+
+    def _personal_selected(self) -> None:
+        event_id = self.personal_button.property("event_id")
+        if event_id:
+            self.edit_personal(str(event_id))
+
+    def edit_personal(self, event_id: str) -> None:
+        from .personal_dialog import PersonalDialog
+
+        try:
+            with EventStore(self._database) as store:
+                event = store.event(event_id)
+                if not event or not self._personal_here(event):
+                    self._tell("warning", tr("Open this record in its original MO2 instance."))
+                    return
+                profile = self._current_profile() if self._current_profile else None
+                if not profile:
+                    self._tell("warning", tr("Select an MO2 profile before adding your choices."))
+                    return
+                name = event["mod"]["name"]
+                latest = store.newest_for_mod(event["instance"]["id"], name)
+            archive = folder = None
+            # Keep the old event's notes accessible, without attaching its successor's files.
+            if (self._personal_paths and latest and latest["event_id"] == event_id
+                    and not event.get("removed_at")):
+                try:
+                    archive, folder = self._personal_paths(name)
+                except Exception:
+                    pass
+            dialog = PersonalDialog(self._database, event, profile, archive, folder, self)
+            dialog.setWindowModality(Qt.WindowModality.WindowModal)
+            try:
+                with self._modal_scope():
+                    dialog.exec()
+            finally:
+                dialog.deleteLater()
+        except Exception as error:
+            if self._on_error:
+                self._on_error(str(error))
+            self._tell("warning", tr("Couldn’t open My choices. Check that the mod’s record is still available."))
+
+    def _reinstall_selected(self) -> None:
+        event_id = self.reinstall_button.property("event_id")
+        if event_id:
+            self._reinstall_event(str(event_id))
 
     def _event(self, event_id: str) -> dict[str, Any]:
         for event in self.snapshot.events:
@@ -2120,6 +2343,35 @@ class LoggerWindow(QWidget):
         with EventStore(self._database) as store:
             store.use_origin_cache(self._origin_cache, stamp)
             return store.file_origins(query, current=True, instance_id=self.state.instance or self._this_instance())
+
+    def _show_patch_choice(self, instance: str, event_id: str, option_id: str) -> bool:
+        """Navigate to the exact picked option. A fallback to the mod is not a match."""
+        if (self._modal or self._page == "history" or not option_id
+                or (self.state.instance and self.state.instance != instance)):
+            return False
+        if self.state.view != "current":
+            self.history_action.blockSignals(True)
+            self.history_action.setChecked(False)
+            self.history_action.blockSignals(False)
+            self.state.view = "current"
+        if self.state.choices != "all":
+            for button in self.choice_buttons.buttons():
+                if button.property("choices") == "all":
+                    button.setChecked(True)
+                    self.state.choices = "all"
+                    break
+        self._search_timer.stop()
+        if self.search.text() or self.state.query:
+            self.search.blockSignals(True)
+            self.search.clear()
+            self.search.blockSignals(False)
+            self.state.query = ""
+            self._show_all.clear()
+        self.refresh(force=True)
+        if not self.navigate(event_id, option_id):
+            return False
+        item = self.tree.currentItem()
+        return item is not None and item.data(0, _ROLE) == (_OPTION, event_id, option_id)
 
     def _show_origin(self, event_id: str, option_id: str) -> bool:
         shown = self.navigate(event_id, option_id)
@@ -2420,6 +2672,10 @@ class LoggerWindow(QWidget):
         else:
             menu.addAction(label, lambda: self.edit_reminder(event, option_id))
         if kind == _EVENT:
+            if self._personal_here(event):
+                menu.addAction(tr("My choices…"), lambda: self.edit_personal(event_id))
+            if self._eligible_reinstall_event(event):
+                menu.addAction(tr("Reinstall…"), lambda: self._reinstall_event(event_id))
             menu.addAction(tr("Unhide") if event.get("hidden") else tr("Hide", "a menu entry: hide the mod"),
                            lambda: self.set_hidden(event_id, not event.get("hidden")))
             if self._find(_SHOW_ALL, event_id) is not None:
@@ -2505,6 +2761,8 @@ class LoggerWindow(QWidget):
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt hook
         self._save_geometry()
+        if self._duplicate_dialog is not None:
+            self._duplicate_dialog.close()
         if self._origin_dialog is not None:
             self._origin_dialog.close()
         if self._compare_dialog is not None:

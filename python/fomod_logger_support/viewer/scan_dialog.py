@@ -39,9 +39,7 @@ class ScanDialog(QDialog):
         self.running = False
         layout = QVBoxLayout(self)
         layout.addWidget(_label(
-            tr("Recording each mod Companion has no record of: its version, archive, files and plugins. Mods FOMOD "
-               "Plus installed get their choices rebuilt from the download archive as well. MO2 stays usable "
-               "meanwhile.") if plus else
+            tr("Recording mods Companion has no record of. For FOMOD Plus mods, saved labels are kept without matching them to the current archive. MO2 stays usable meanwhile.") if plus else
             tr("Recording each mod Companion has no record of: its version, archive, files and plugins. MO2 stays "
                "usable meanwhile.")))
         self.status = _label("", "scanStatus")

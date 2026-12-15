@@ -572,24 +572,79 @@ def test_a_rename_the_look_saw_is_not_told_again_when_the_record_catches_up_and_
 
 def test_a_scan_of_a_plain_mod_and_a_scan_of_a_fomod_plus_mod_add_nothing_to_the_history_but_an_install_does(tmp_path, store):
     from test_plain_records import plain_event
-    from test_plus_plugin import _grass_zip, _job as plus_job
+    from test_plus_plugin import _grass_zip, _job as plus_job, SKIP_VILLAGE
     from fomod_logger_support.plus import jobs as plus_jobs
 
     scanned = plain_event(tmp_path, name="Scanned Plain", kind="scan", when="")
     assert scanned["plain"]["origin"] == "scan" and scanned["source"]["scanned"] is True
     archive = _grass_zip(tmp_path)
-    rebuilt = plus_jobs.run_job(plus_job(tmp_path, archive=archive, kind="scan", mod_name="Scanned Rebuilt"))
-    names_only = plus_jobs.run_job(plus_job(tmp_path, archive=tmp_path / "gone.zip", kind="scan", mod_name="Scanned Names"))
-    assert (rebuilt.mode, names_only.mode) == (plus_jobs.REBUILT, plus_jobs.NAMES_ONLY)
-    for event_ in (scanned, rebuilt.event, names_only.event):
+    with_archive = plus_jobs.run_job(plus_job(tmp_path, archive=archive, kind="scan", mod_name="Scanned With Archive"))
+    without_archive = plus_jobs.run_job(plus_job(tmp_path, archive=tmp_path / "gone.zip", kind="scan", mod_name="Scanned Without Archive"))
+    assert (with_archive.mode, without_archive.mode) == (plus_jobs.NAMES_ONLY, plus_jobs.NAMES_ONLY)
+    for result in (with_archive, without_archive):
+        assert result.event["source"]["saved_plus_record"] == SKIP_VILLAGE
+        assert result.event["steps"] == []
+    for event_ in (scanned, with_archive.event, without_archive.event):
         assert event_["source"]["scanned"] is True
         assert store.ingest(event_) is True
     assert store.history_instances() == []                      # not one entry, for any instance
     # The same jobs as installs are changes that were seen.
     installed = plus_jobs.run_job(plus_job(tmp_path, archive=archive, kind="install", mod_name="Installed Rebuilt"))
     plain_install = plain_event(tmp_path, name="Installed Plain", kind="install", when="2026-10-21T12:00:00.000Z")
+    assert installed.mode == plus_jobs.REBUILT
     assert "scanned" not in installed.event["source"] and "scanned" not in plain_install["source"]
     store.ingest(installed.event)
     store.ingest(plain_install)
     [instance] = store.history_instances()
     assert sorted(i["name"] for e in store.history_page(instance) for i in e["items"]) == ["Installed Plain", "Installed Rebuilt"]
+
+def test_repeated_rename_after_intervening_reverse_is_not_suppressed(store):
+    from fomod_logger_support.core import history_store
+    connection = store._connection
+    def rename(old, new, when, source):
+        entry = {"kind": history.MOD_RENAMED, "items": [{"before": old, "name": new}]}
+        if source == "snapshot":
+            return history_store.add_entries(connection, INSTANCE, "Default", [entry], at=when, offline=True)
+        return history_store.add_record(connection, INSTANCE, entry, when)
+    assert rename("A", "B", "2026-09-01T12:00:00.000Z", "snapshot")
+    assert not rename("A", "B", "2026-09-02T12:00:00.000Z", "record")
+    assert rename("B", "A", "2026-09-03T12:00:00.000Z", "record")
+    assert not rename("B", "A", "2026-09-04T12:00:00.000Z", "snapshot")
+    assert rename("A", "B", "2026-09-05T12:00:00.000Z", "record")
+    assert len(store.history_page(INSTANCE, kinds=[history.MOD_RENAMED])) == 3
+
+
+def test_quick_reverse_rename_does_not_erase_snapshot(store):
+    from fomod_logger_support.core import history_store
+    conn = store._connection
+    forward = {"kind": history.MOD_RENAMED, "items": [{"before": "A", "name": "B"}]}
+    reverse = {"kind": history.MOD_RENAMED, "items": [{"before": "B", "name": "A"}]}
+    assert history_store.add_entries(conn, INSTANCE, "Default", [forward], at="2026-09-01T12:00:00.000Z")
+    assert history_store.add_record(conn, INSTANCE, reverse, "2026-09-01T12:01:00.000Z")
+    assert history_store.add_record(conn, INSTANCE, forward, "2026-09-01T12:02:00.000Z")
+    assert len(store.history_page(INSTANCE, kinds=[history.MOD_RENAMED])) == 3
+
+def test_delayed_rename_ignores_moves_toggles_and_updates(store):
+    from fomod_logger_support.core import history_store
+    conn = store._connection
+    rename = {"kind": history.MOD_RENAMED, "items": [{"before": "A", "name": "B"}]}
+    assert history_store.add_entries(conn, INSTANCE, "Default", [rename], at="2026-09-01T12:00:00.000Z")
+    for kind, item in [(history.MOD_MOVED, {"name": "B", "before": 3, "after": 1}),
+                       (history.MOD_ENABLED, {"name": "B"}),
+                       (history.MOD_UPDATED, {"name": "B", "before": "1", "after": "2"}),
+                       (history.PLUGIN_MOVED, {"name": "B", "before": 2, "after": 4})]:
+        history_store._insert(conn, INSTANCE, "Default", {"kind": kind, "items": [item]},
+                              "2026-09-01T12:01:00.000Z", source=history_store.SNAPSHOT, offline=0)
+    assert not history_store.add_record(conn, INSTANCE, rename, "2026-09-03T12:00:00.000Z")
+    assert len(store.history_page(INSTANCE, kinds=[history.MOD_RENAMED])) == 1
+
+
+def test_fast_rename_cycle_keeps_latest_operation_for_delayed_record(store):
+    from fomod_logger_support.core import history_store
+    conn = store._connection
+    forward = {"kind": history.MOD_RENAMED, "items": [{"before": "A", "name": "B"}]}
+    reverse = {"kind": history.MOD_RENAMED, "items": [{"before": "B", "name": "A"}]}
+    for entry, second in [(forward, "00"), (reverse, "01"), (forward, "02")]:
+        assert history_store.add_entries(conn, INSTANCE, "Default", [entry], at=f"2026-09-01T12:00:{second}.000Z")
+    assert not history_store.add_record(conn, INSTANCE, forward, "2026-09-03T12:00:00.000Z")
+    assert len(store.history_page(INSTANCE, kinds=[history.MOD_RENAMED])) == 3

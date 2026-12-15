@@ -1873,7 +1873,7 @@ def test_the_dialog_compares_a_mod_with_its_older_install_and_identical_choices_
     dialog = window.compare_choices("installs")
     assert dialog.kind == "installs" and "(2 installs)" in dialog.scope_box.currentText()
     assert "newest" in dialog.b_box.currentText() and "newest" not in dialog.a_box.currentText()   # older against newest
-    assert dialog.summary_text().startswith("1 pick differ")
+    assert dialog.summary_text().startswith("1 pick differs")
     assert [row[4] for row in _rows(dialog) if row[0] == 3] == ["picked only in B"]
     with EventStore(database) as store:
         store.ingest(same)

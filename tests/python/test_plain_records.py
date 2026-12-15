@@ -945,7 +945,7 @@ def test_plus_an_unusable_record_is_a_problem_and_the_mod_still_gets_a_plain_rec
     assert plugin.activeProblems() == [12] and [e["kind"] for e in plus_tests._events(plugin)] == ["plain"]
 
 
-def test_plus_a_scan_rebuilds_what_fomod_plus_recorded_and_records_the_rest_and_a_rebuild_replaces_a_plain_record(tmp_path, monkeypatch):
+def test_plus_scan_preserves_saved_labels_and_later_labels_replace_a_plain_record(tmp_path, monkeypatch):
     _module, plugin, organizer = _plus_plain(tmp_path, monkeypatch, "plain_plus_scan")
     archive = plus_tests._grass_zip(tmp_path)
     for name, record in (("LiveTest Grass", plus_tests.SKIP_VILLAGE), ("Plain One", None)):
@@ -957,10 +957,13 @@ def test_plus_a_scan_rebuilds_what_fomod_plus_recorded_and_records_the_rest_and_
     done = []
     plugin._scanner.start(lambda *a: None, done.append)
     plugin.manual.run_pending()
-    assert (done[0].rebuilt, done[0].plain, done[0].failed) == (1, 1, 0)
+    assert (done[0].rebuilt, done[0].names_only, done[0].plain, done[0].failed) == (0, 1, 1, 0)
+    [scanned] = plus_tests._events(plugin, "LiveTest Grass")
+    assert scanned["source"]["saved_plus_record"] == plus_tests.SKIP_VILLAGE
+    assert scanned["steps"] == []
     assert sorted((e["mod"]["name"], e.get("kind", "fomod")) for e in plus_tests._events(plugin)) == [
         ("LiveTest Grass", "fomod"), ("Plain One", "plain")]
-    # A mod that has only a plain record is rebuilt when FOMOD Plus's record turns up: the rebuild takes its place.
+    # A late Plus record preserves the exact labels without inferring details from the download.
     with EventStore(plugin._data_root / "fomod_logger.sqlite3") as store:
         store.ingest(plain_event(tmp_path, name="Late Grass", archive=archive.name, when=pr.utc_text()))
     folder = make_mod(tmp_path / "mods" / "Late Grass", {"x.txt": "x"})
@@ -968,4 +971,6 @@ def test_plus_a_scan_rebuilds_what_fomod_plus_recorded_and_records_the_rest_and_
     assert [j.mod_name for j in plugin._scan_jobs()] == ["Late Grass"]
     plugin._scanner.start(lambda *a: None, lambda s: None)
     plugin.manual.run_pending()
-    assert [e.get("kind", "fomod") for e in plus_tests._events(plugin, "Late Grass")] == ["fomod"]
+    [late] = plus_tests._events(plugin, "Late Grass")
+    assert late.get("kind", "fomod") == "fomod" and late["steps"] == []
+    assert late["source"]["saved_plus_record"] == plus_tests.WITH_VILLAGE

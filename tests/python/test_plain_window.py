@@ -251,7 +251,7 @@ def test_the_scan_dialog_says_what_each_edition_records(qt, tmp_path):
     dialog.stop()
     plus = _window(qt, _database(tmp_path), scanner=_Scanner(count=1), edition_label="for FOMOD Plus")
     dialog = plus.scan_existing(show=False)
-    assert "Mods FOMOD Plus installed get their choices rebuilt" in " ".join(l.text() for l in dialog.findChildren(qt.QLabel))
+    assert "For FOMOD Plus mods, saved labels are kept without matching them to the current archive." in " ".join(l.text() for l in dialog.findChildren(qt.QLabel))
     dialog.stop()
     full.deleteLater()
     plus.deleteLater()

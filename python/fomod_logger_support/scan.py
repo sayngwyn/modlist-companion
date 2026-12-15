@@ -49,8 +49,8 @@ class ScanSummary:
             parts.append(trn(self.rebuilt, "{n} rebuilt from their download archives",
                              "{n} rebuilt from their download archives", "mods"))
         if self.names_only:
-            parts.append(trn(self.names_only, "{n} with option names only (the archive could not be used)",
-                             "{n} with option names only (the archive could not be used)", "mods"))
+            parts.append(trn(self.names_only, "{n} with saved labels only (the original archive is unverified)",
+                             "{n} with saved labels only (the original archive is unverified)", "mods"))
         if self.failed:
             parts.append(trn(self.failed, "{n} could not be read", "{n} could not be read", "mods"))
         if self.skipped:

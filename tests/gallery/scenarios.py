@@ -814,7 +814,7 @@ def compare_choices() -> Scenario:
             {"kind": "copies", "a": (MAIN["id"], "Majestic Mountains - Dark"), "b": (MAIN["id"], "Majestic Mountains - Light"),
              "identical": True, "summary": "5 picks differ (3 only in A, 2 only in B)."},
             {"kind": "installs", "a": (MAIN["id"], "Whiterun Lanterns", 1), "b": (MAIN["id"], "Whiterun Lanterns", 0),
-             "identical": False, "summary": "1 pick differ (0 only in A, 1 only in B)."},
+             "identical": False, "summary": "1 pick differs (0 only in A, 1 only in B)."},
         ])
 
 

@@ -229,6 +229,9 @@ class Selection:
                 if plus_step.groups:
                     warnings.append(f"saved step {plus_step.name!r} is not in this FOMOD")
                 continue
+            if len(candidates) > 1:
+                warnings.append(f"saved step {plus_step.name!r} is ambiguous in this FOMOD")
+                continue
             step = candidates[occurrence]
             groups_by_name: dict[str, list[Group]] = {}
             for group in step.groups:
@@ -242,12 +245,18 @@ class Selection:
                     warnings.append(f"saved group {plus_group.name!r} (step {plus_step.name!r}) "
                                     "is not in this FOMOD")
                     continue
+                if len(g_candidates) > 1:
+                    warnings.append(f"saved group {plus_group.name!r} is ambiguous in this FOMOD")
+                    continue
                 group = g_candidates[g_occurrence]
                 explicit.add((step.index, group.index))
                 taken: set[int] = set()
                 for name in plus_group.picked:
-                    found = next((o for o in group.options
-                                  if o.name == name and o.index not in taken), None)
+                    matches = [o for o in group.options if o.name == name]
+                    if len(matches) > 1:
+                        warnings.append(f"saved option {name!r} (group {plus_group.name!r}) is ambiguous in this FOMOD")
+                        continue
+                    found = next((o for o in matches if o.index not in taken), None)
                     if found is None:
                         if name == "None" and group.type == "SelectAtMostOne" and len(group.options) > 1:
                             continue   # the installer's own "None" button, not an authored option

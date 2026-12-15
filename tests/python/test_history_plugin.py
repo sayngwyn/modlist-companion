@@ -449,6 +449,30 @@ def test_a_mod_updated_while_mo2_runs_is_told_live_not_found_at_the_next_start(m
     assert [e for e in second.entries() if e["offline"]] == []         # nothing left to find
 
 
+def test_each_capture_reads_mod_names_once_and_keeps_fresh_history(monkeypatch, tmp_path, edition):
+    org = _world(tmp_path, edition[2])
+    run = _run(monkeypatch, tmp_path, edition, org, "single_mod_list_read").start()
+    calls = []
+    all_mods = org.mod_list.allMods
+
+    def counted():
+        calls.append(1)
+        return all_mods()
+
+    org.mod_list.allMods = counted
+    run.look()
+    assert len(calls) == 1
+    assert run.plugin._load_order["unchecked_plugins"] == []
+    org.mod_list.add("New", enabled=False)
+    org.plugin_list.active.discard("Lux.esp")
+    run.look()
+    assert len(calls) == 2
+    assert "New" in run.plugin._load_order["disabled_mods"]
+    assert run.plugin._load_order["unchecked_plugins"] == ["Lux.esp"]
+    assert any(entry[0] == history.PLUGIN_DISABLED for entry in run.kinds())
+    run.stop()
+
+
 def test_a_mod_renamed_while_mo2_runs_is_one_rename_and_the_next_start_adds_nothing(monkeypatch, tmp_path, edition):
     org = _world(tmp_path, edition[2])
     org.mod_list.mods["Lux"].archive = "Lux-1.0.zip"
@@ -528,3 +552,42 @@ def test_a_history_that_cannot_be_read_never_costs_the_missed_patch_checks_their
     run.look()
     assert "Lux.esp" not in run.plugin._load_order["active_plugins"] and "Lux.esp" in run.plugin._load_order["unchecked_plugins"]
     assert run.entries() == []
+
+
+@pytest.mark.parametrize("intervening", ["none", "state", "profile", "expiry", "roster", "no_tracking"])
+def test_install_reuses_only_same_turn_unaffected_states(monkeypatch, tmp_path, edition, intervening):
+    run = _run(monkeypatch, tmp_path, edition).start()
+    plugin, mods = run.plugin, run.org.mod_list
+    pending = []
+    monkeypatch.setattr(run.module.QTimer, "singleShot", lambda delay, fn: pending.append(fn))
+    monkeypatch.setattr(plugin, "_ingest", lambda: None)
+    if intervening == "no_tracking":
+        plugin._states_tracked = False
+    plugin._on_plugins_refreshed()
+    if intervening == "expiry":
+        for fn in pending:
+            fn()
+    mods.mods["Lux"].version_text = "2.0"
+    plugin._note_mod_versions(mods.mods["Lux"])
+    if intervening == "state":
+        mods.enabled.discard("Cathedral")
+        mods.state_callbacks[0]({"Cathedral": 1})
+    elif intervening == "profile":
+        plugin._profile_files_changed()
+    elif intervening == "roster":
+        mods.add("Added", enabled=False)
+    original, calls = mods.state, []
+    def count(name):
+        calls.append(name)
+        return original(name)
+    monkeypatch.setattr(mods, "state", count)
+    mods.enabled.discard("Lux")
+    plugin._after_install()
+    assert calls == (["Lux"] if intervening == "none" else mods.allMods())
+    assert "Lux" in plugin._load_order["disabled_mods"]
+    assert ("Cathedral" in plugin._load_order["disabled_mods"]) == (intervening == "state")
+    assert plugin._history.last["versions"]["Lux"][0] == "2.0"
+    calls.clear()
+    plugin._after_install()
+    assert calls == mods.allMods()
+    run.stop()

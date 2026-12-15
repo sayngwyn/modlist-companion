@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+New ways to review patches and return to an installer, in both editions.
+
+- **Cross-patches > Check for duplicate patches…** looks for identical plugin files and possible overlapping patches in enabled mods. The overlap check is selective and can miss patches. Identical files are not necessarily safe to remove.
+- **Review plugin conflicts** in Skyrim Special Edition compares selected fields in active plugins and shows the last plugin in load order. It includes weapons, armor, NPCs, leveled lists, statics, worldspaces, cells and placed objects. Shared cells can contain separate changes. Other records and fields may be incomplete or unavailable, so check the details before changing your list.
+- A patch or conflict result can link to a recorded installer choice when enough evidence is available. Reconstructed choices and possible matches are labeled. The archive name alone cannot confirm the contents are unchanged.
+- **Reinstall** opens a current mod's saved download in MO2. Choose the installer options there and, when MO2 offers it, whether to merge or replace. The download must still be available.
+- Comparing choices now keeps repeated pages and groups separate, including skipped pages. List history now keeps repeated renames instead of dropping later occurrences. Earlier missing history cannot be recovered.
+- Improved comparison summaries and reduced repeated list reads after an install.
+
+The standard edition's native installer is unchanged from 1.0.0 (same build).
+
 ## 1.0.7
 
 One fix (both editions).

@@ -118,18 +118,27 @@ def add_entries(connection: sqlite3.Connection, instance_id: str, profile: str, 
         items = list(entry.get("items") or [])
         if entry["kind"] in (history.MOD_INSTALLED, history.MOD_UPDATED, history.MOD_REINSTALLED, history.MOD_REMOVED,
                              history.MOD_RENAMED):
-            since = dedupe_since or history.shifted(at, -history.SAME_FACT_SECONDS)
-            told = _equivalent_names(connection, instance_id,
-                                     history.REMOVING if entry["kind"] == history.MOD_REMOVED else history.ADDING,
-                                     since)
-            items = [item for item in items if history.name_key(item["name"]) not in told]
+            if entry["kind"] == history.MOD_RENAMED:
+                duplicates = _previous_renames(connection, instance_id, items)
+                items = [item for item in items if _rename_pair(item) not in duplicates]
+            else:
+                since = dedupe_since or history.shifted(at, -history.SAME_FACT_SECONDS)
+                told = _equivalent_names(connection, instance_id,
+                                         history.REMOVING if entry["kind"] == history.MOD_REMOVED else history.ADDING,
+                                         since)
+                items = [item for item in items if history.name_key(item["name"]) not in told]
         if not items:
             continue
         entry = {**entry, "items": items, "count": len(items)}
         earlier = None if offline else connection.execute(
             "SELECT * FROM history WHERE instance_id = ? AND profile = ? AND kind = ? AND source = ? AND offline = 0"
             " ORDER BY at DESC, id DESC LIMIT 1", (instance_id, profile, entry["kind"], SNAPSHOT)).fetchone()
-        if (earlier is not None and entry["kind"] != history.PROGRAM_RUN
+        # Renames sharing a name are sequential, not a single burst: merging would lose their order.
+        overlaps = False
+        if earlier is not None and entry["kind"] == history.MOD_RENAMED:
+            old_names = {name for item in _row(earlier)["items"] for name in _rename_pair(item) if name}
+            overlaps = any(old_names.intersection(_rename_pair(item)) for item in items)
+        if (earlier is not None and entry["kind"] != history.PROGRAM_RUN and not overlaps
                 and history.seconds(at) - history.seconds(earlier["at"]) <= history.BURST_SECONDS):
             before = _row(earlier)
             merged = history.merge_items(entry["kind"], before["items"], items)
@@ -166,7 +175,8 @@ def add_record(connection: sqlite3.Connection, instance_id: str, entry: dict[str
     if entry["kind"] == history.MOD_REMOVED:
         same_fact = history.REMOVING
     elif entry["kind"] == history.MOD_RENAMED:
-        same_fact = (*history.ADDING, *history.REMOVING)
+        # A different rename involving these names is a separate operation.
+        same_fact = tuple(kind for kind in (*history.ADDING, *history.REMOVING) if kind != history.MOD_RENAMED)
     else:
         same_fact = history.ADDING
     _drop_items(connection, instance_id, same_fact, keys, low, high)
@@ -176,15 +186,43 @@ def add_record(connection: sqlite3.Connection, instance_id: str, entry: dict[str
     return True
 
 
-def _renamed_before(connection: sqlite3.Connection, instance_id: str, items: list[dict[str, Any]]) -> bool:
-    """Whether a rename entry already names this rename (the same old and new name), whenever it was told."""
+def _rename_pair(item: dict[str, Any]) -> tuple[str, str]:
+    return history.name_key(item["name"]), history.name_key(item.get("before") or "")
 
-    wanted = {(history.name_key(item["name"]), history.name_key(item.get("before") or "")) for item in items}
-    for row in connection.execute("SELECT detail FROM history WHERE instance_id = ? AND kind = ?",
-                                  (instance_id, history.MOD_RENAMED)):
-        for item in json.loads(row[0] or "{}").get("items", []):
-            wanted.discard((history.name_key(item["name"]), history.name_key(item.get("before") or "")))
-    return not wanted
+
+def _previous_renames(connection: sqlite3.Connection, instance_id: str,
+                      items: list[dict[str, Any]]) -> set[tuple[str, str]]:
+    """Find pairs whose latest identity operation is the same rename, even after a delayed record.
+
+    Mod moves, toggles, updates and unrelated activity do not change identity. Traverse each relevant
+    row once, newest first; within a burst, later items are newest. Stop once every pair is resolved.
+    """
+    pending = {_rename_pair(item) for item in items}
+    duplicates: set[tuple[str, str]] = set()
+    if not pending:
+        return duplicates
+    rows = connection.execute(
+        "SELECT kind, detail FROM history WHERE instance_id = ? AND kind IN (?, ?, ?) ORDER BY id DESC",
+        (instance_id, history.MOD_RENAMED, history.MOD_INSTALLED, history.MOD_REMOVED))
+    for kind, detail in rows:
+        for item in reversed(json.loads(detail or "{}").get("items", [])):
+            related = _rename_pair(item) if kind == history.MOD_RENAMED else (history.name_key(item["name"]), "")
+            names = set(related) - {""}
+            for pair in pending.copy():
+                if names.intersection(pair):
+                    pending.remove(pair)
+                    if kind == history.MOD_RENAMED and related == pair:
+                        duplicates.add(pair)
+            if not pending:
+                return duplicates
+    return duplicates
+
+
+def _renamed_before(connection: sqlite3.Connection, instance_id: str, items: list[dict[str, Any]]) -> bool:
+    if not items:
+        return False
+    duplicates = _previous_renames(connection, instance_id, items)
+    return all(_rename_pair(item) in duplicates for item in items)
 
 
 def drop_for_events(connection: sqlite3.Connection, event_ids: Iterable[str]) -> None:

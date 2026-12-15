@@ -126,7 +126,7 @@ def test_a_page_only_one_installer_has_and_a_page_skipped_on_one_side():
     assert result["pages"][0]["status"] == "skipped-b" and result["pages"][0]["skipped_b"]
     # A skipped page picks nothing, so its options are not counted as pick differences.
     assert set(_flat(result).values()) == {"skipped"} and result["counts"]["picks"] == 0
-    assert result["status"] == "different" and "1 page differ" in cc.describe(result)
+    assert result["status"] == "different" and "1 page differs" in cc.describe(result)
     both = cc.compare_installs(_event(_tree(*skipped)), _event(_tree(*skipped)))
     assert both["status"] == "same" and both["pages"][0]["status"] == "same"
 
@@ -338,3 +338,29 @@ def test_a_profile_with_only_disabled_mods_still_counts_as_a_profile(tmp_path, n
     result = cc.read_profiles(tmp_path)
     assert result["profiles"] == ["Solo"]
     assert cc.profiles_of(result, "Minus") == []
+
+def test_repeated_pages_and_groups_preserve_occurrences_and_visibility():
+    pages_a = _tree(("Patches", [("Extras", [_opt("First")]), ("Extras", [])]),
+                    ("Patches", [("Extras", [_opt("Second")])]))
+    pages_b = _tree(("Patches", [("Extras", [_opt("First")]), ("Extras", [])], False),
+                    ("Patches", [("Extras", [_opt("Second")])]))
+    result = cc.compare_installs(_event(pages_a), _event(pages_b))
+    assert [p["status"] for p in result["pages"]] == ["skipped-b", "same"]
+    assert [len(p["groups"]) for p in result["pages"]] == [2, 1]
+    assert result["counts"]["pages"] == 1 and result["status"] == "different"
+    assert cc.describe(result).endswith("1 page differs between the installers.")
+
+
+def test_empty_repeated_pages_and_groups_are_compared():
+    a = _event(_tree(("P", [("G", []), ("G", [])]), ("P", [])))
+    b = _event(_tree(("P", [("G", [])])))
+    result = cc.compare_installs(a, b)
+    assert [p["status"] for p in result["pages"]] == ["different", "only-a"]
+    assert result["pages"][0]["groups"][1]["status"] == "different"
+    assert result["counts"]["pages"] == 2 and result["installer_differs"]
+
+
+def test_singular_pick_summary():
+    a = _event(_tree(("P", [("G", [_opt("One")])])))
+    b = _event(_tree(("P", [("G", [_opt("One", True)])])))
+    assert cc.describe(cc.compare_installs(a, b)).startswith("1 pick differs (0 only in A, 1 only in B)")

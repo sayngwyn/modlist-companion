@@ -42,8 +42,8 @@ _PROFILE_FILES = ("plugins.txt", "loadorder.txt", "modlist.txt")
 _PROFILE_DEBOUNCE_MS = 100
 _WINDOW_ERROR_SECONDS = 600
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
-_PUBLIC_SEMVER = "1.0.7"
-_MO2_VERSION = "1.0.7"
+_PUBLIC_SEMVER = "1.1.0"
+_MO2_VERSION = "1.1.0"
 # MO2 creates a mod's folder after the installer starts; allow for clock rounding.
 _CREATED_SLACK_SECONDS = 120
 # A new-patch check waits for MO2 to list the new mod and its plugins; it gives up after this.
@@ -121,6 +121,9 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         self._active = False
         self._lifecycle_generation = 0
         self._registered_callbacks: set[str] = set()
+        self._states_tracked = False
+        self._just_refreshed: tuple[dict, str] | None = None
+        self._install_states: tuple[dict, str, str] | None = None
         self._runtime_error = ""
         self._state_error = ""
         self._window_error = ""
@@ -204,12 +207,12 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         # Missed-patch checks are optional: without these callbacks Logger still
         # records and serves choices; the snapshot then updates on each refresh.
         try:
-            self._register_callback(
-                "mod-state-changed",
-                lambda: mod_list.onModStateChanged(
-                    lambda _states: self._capture_load_order()
-                ),
-            )
+            def track_states():
+                connected = mod_list.onModStateChanged(lambda _states: self._capture_load_order())
+                self._states_tracked = connected is True
+                return connected
+
+            self._register_callback("mod-state-changed", track_states)
         except Exception as exc:
             print(f"[Modlist Companion] mod state tracking unavailable: {exc}", file=sys.stderr)
         try:
@@ -312,6 +315,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         self._ready, self._known_mods, self._known_plugins = False, None, {}
         self._history.reset(again=self._history_started_before)
         self._history_started_before = True
+        self._forget_refresh()
         self._history_versions = {}
         self._install_checks, self._enable_watch = {}, {}
         self._has_alerts = self._alerts_dirty = True
@@ -389,25 +393,44 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         # that refresh. Read the list once the refresh has finished.
         QTimer.singleShot(0, self._capture_load_order)
 
-    def _capture_load_order(self) -> None:
+    def _forget_refresh(self) -> None:
+        self._just_refreshed = self._install_states = None
+
+    def _capture_load_order(self, *, after_install: bool = False) -> None:
         """Snapshot active plugins and enabled mods for missed-patch checks."""
 
         if not self._active or self._organizer is None:
             return
+        reuse = self._install_states if after_install else None
+        self._forget_refresh()
         self._look_at_other_plugins()
         mod_plugins: dict[str, set[str]] = {}
         try:
             plugins = self._organizer.pluginList()
             names = [str(name) for name in plugins.pluginNames()]
             active = [n for n in names if plugins.state(n) == mobase.PluginState.ACTIVE]
+            active_names = set(active)
             origins = {n: str(plugins.origin(n)) for n in names}
             # Base game, DLC and Creation Club plugins: every patch mentions
             # them, so they are never evidence.
             base = game_plugin_names(names, origins, self._game_plugin_lists())
             mod_list = self._organizer.modList()
             mods, disabled_mods = [], []
-            for name in mod_list.allMods():
-                (mods if mod_list.state(name) & mobase.ModState.ACTIVE else disabled_mods).append(str(name))
+            all_mods = list(mod_list.allMods())
+            # MO2's state(name) lookup is the expensive part of a large-list refresh.
+            # Reuse only the unrelated mod states from this install's preceding refresh.
+            # Still fetch the whole mod roster, plugin state/order, version and history.
+            enabled = None
+            changed = ""
+            if reuse is not None and reuse[0] is self._load_order and reuse[1] == self._profile_name():
+                previous_mods = reuse[0]["mods"]
+                if set(all_mods) == set(previous_mods).union(reuse[0]["disabled_mods"]):
+                    enabled = set(previous_mods)
+                    changed = reuse[2]
+            for name in all_mods:
+                is_on = (name in enabled if enabled is not None and name != changed
+                         else mod_list.state(name) & mobase.ModState.ACTIVE)
+                (mods if is_on else disabled_mods).append(str(name))
             disabled_plugins = self._plugins_of(mod_list, disabled_mods)
             # Which mod each plugin comes from: a plugin's origin is its mod when it has one.
             mod_keys = {name.casefold() for name in [*mods, *disabled_mods]}
@@ -422,7 +445,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
             history_state = None
             if self._ready:
                 try:
-                    history_state = self._history_snapshot(mod_list, plugins, names, active, mods)
+                    history_state = self._history_snapshot(mod_list, plugins, names, active, mods, all_mods)
                 except Exception as exc:        # the history is a bonus: it must never cost the missed-patch checks
                     print(f"[Modlist Companion] unable to read the list for the history: {exc}", file=sys.stderr)
             snapshot = {
@@ -432,7 +455,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
                 "mods": mods,
                 # Installed but switched off: unchecked in the plugin list, or
                 # inside a disabled mod (MO2 doesn't list those plugins at all).
-                "unchecked_plugins": [n for n in names if n not in active],
+                "unchecked_plugins": [n for n in names if n not in active_names],
                 # Masters, to spot a plugin that can't load: one isn't installed.
                 "plugin_masters": {n: [str(m) for m in plugins.masters(n)] for n in names},
                 "disabled_mod_plugins": disabled_plugins,
@@ -472,8 +495,9 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         folder = self._profile_folder()
         return folder.name if folder is not None else ""
 
-    def _history_snapshot(self, mod_list, plugins, names: list[str], active: list[str], enabled: list[str]) -> dict:
-        everything = [str(name) for name in mod_list.allMods()]
+    def _history_snapshot(self, mod_list, plugins, names: list[str], active: list[str], enabled: list[str],
+                          all_mods=None) -> dict:
+        everything = [str(name) for name in (mod_list.allMods() if all_mods is None else all_mods)]
         try:
             ordered = [str(name) for name in mod_list.allModsByProfilePriority()]
         except Exception:
@@ -530,8 +554,19 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         this ends a pending switch, never a timer: on a big list the refresh can take longer than any wait, and a look
         before it would compare the new profile's snapshot with the old profile's plugin states."""
 
-        self._history.settle_switch()
+        switched = self._history.settle_switch()
         self._capture_load_order()
+        if (not switched and self._ready and self._active and self._states_tracked
+                and self._load_order and self._profile_name()):
+            # Only an install announced in this turn can claim the snapshot.
+            token = (self._load_order, self._profile_name())
+            self._just_refreshed = token
+
+            def expire():
+                if self._just_refreshed is token:
+                    self._just_refreshed = None
+
+            QTimer.singleShot(0, expire)
 
     def _on_profile_changed(self, old, new) -> None:
         if self._active:
@@ -540,6 +575,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
                     self._notify_viewer()
             except Exception as exc:
                 print(f"[Modlist Companion] unable to note the profile switch: {exc}", file=sys.stderr)
+        self._forget_refresh()
         self._watch_profile(capture=True)
 
     @staticmethod
@@ -553,6 +589,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         """A mod or plugin was moved. MO2 raises this once per item, so the look waits until they stop."""
 
         if self._active:
+            self._forget_refresh()
             self._lazy_timer("_history_move_timer", _HISTORY_MOVE_MS, self._capture_load_order).start()
 
     def _lazy_timer(self, attribute: str, interval: int, callback: Callable[[], None]):
@@ -902,6 +939,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
             self._profile_files_changed(path)
 
     def _profile_files_changed(self, _path: str = "") -> None:
+        self._forget_refresh()
         if not self._active or self._profile_pending:
             return
         # A replaced file drops out of the watch list; watch the new one.
@@ -948,8 +986,13 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         """A mod was installed (or reinstalled): its version and archive are read again for the history, so that an update
         made while Companion runs is told by the install and not found at the next start. Both editions call this."""
 
+        self._install_states = None
         try:
-            self._history_versions[str(mod.name())] = self._version_facts(mod)
+            name = str(mod.name())
+            self._history_versions[name] = self._version_facts(mod)
+            if self._just_refreshed is not None:
+                self._install_states = (*self._just_refreshed, name)
+                self._just_refreshed = None
         except Exception:
             pass
 
@@ -959,7 +1002,10 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         install, so the announcement can't tell a new mod from a reinstalled one."""
 
         self._ingest()
-        self._capture_load_order()
+        if self._install_states is None:
+            self._capture_load_order()
+        else:
+            self._capture_load_order(after_install=True)
 
     # ---------- mods that were not installed through an installer ----------
     #
@@ -1208,6 +1254,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         return stored
 
     def _on_mod_removed(self, mod_name: str) -> None:
+        self._forget_refresh()
         if not self._active:
             return
         try:
@@ -1320,6 +1367,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         self._plain_handles = []
 
     def _shutdown(self) -> None:
+        self._forget_refresh()
         self._scanner.reset()               # a scan whose end can no longer arrive must not block the next one
         executor, self._executor = self._executor, None
         if executor is not None:
@@ -1482,6 +1530,25 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
     def _full_text(self, key: int) -> str:
         return {1: self._runtime_error}.get(key, "")
 
+    def _personal_paths(self, name: str) -> tuple[Path | None, Path | None]:
+        """Snapshot MO2 values on the UI thread. Only an explicit comparison reads file contents."""
+        mod = self._organizer.modList().getMod(name)
+        if mod is None:
+            return None, None
+        try:
+            folder = Path(str(mod.absolutePath() or ""))
+            if not folder.is_absolute():
+                folder = None
+        except Exception:
+            folder = None
+        try:
+            archive = Path(self._archive_path(str(mod.installationFile() or "")))
+            if not archive.is_absolute() or not archive.is_file():
+                archive = None
+        except Exception:
+            archive = None
+        return archive, folder
+
     def _create_window(self):
         # Imported here so MO2 loads Qt Widgets only when the window opens.
         from fomod_logger_support.viewer.window import LoggerWindow
@@ -1493,11 +1560,61 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
             on_changed=self._alerts_changed,
             geometry_file=self._data_root / "window.json",
             instance_id=lambda: stable_instance_id(Path(self._organizer.basePath())),
+            reinstall=lambda name, archive: self._reinstall(name, archive),
             game=self._game_info,
             profiles=self._profiles_snapshot,
             current_profile=self._profile_name,
+            personal_paths=self._personal_paths,
+            duplicate_snapshot=self._duplicate_snapshot,
             **self._window_options(),
         )
+
+    def _duplicate_snapshot(self, *, deep: bool = False) -> dict | None:
+        """Copy current MO2 state on its main thread; the file scanner sees only plain data."""
+        if not self._active or not self._ready or self._organizer is None or self._load_order is None:
+            return None
+        mods = self._organizer.modList()
+        plugins = self._organizer.pluginList()
+        names = [str(name) for name in plugins.pluginNames()]
+        origins = {name.casefold(): str(plugins.origin(name)) for name in names}
+        active = frozenset(name.casefold() for name in names if plugins.state(name) == mobase.PluginState.ACTIVE)
+        base = sorted(name.casefold() for name in self._load_order.get('base_plugins', []))
+        domain = self._game_info().get('nexus_domain', '').casefold()
+        supported = domain in {'skyrimspecialedition', 'skyrim', 'fallout4'}
+        providers = []
+        for name in mods.allMods():
+            if not mods.state(name) & mobase.ModState.ACTIVE:
+                continue
+            mod = mods.getMod(name)
+            if mod is not None and self._is_real_mod(mod):
+                providers.append({'name': str(name), 'path': str(mod.absolutePath()),
+                                  'origins': origins, 'active': active, 'base': base,
+                                  'record_format_supported': supported})
+        providers.sort(key=lambda item: item['name'].casefold())
+        # Only active, winning providers can supply installer attribution.
+        # Preserve MO2's archive identity for the stale-result check as well.
+        archives = {name: self._archive_name(mods, name)
+                    for name in {origins[key] for key in active} if name}
+        ordered = []
+        if deep and domain == 'skyrimspecialedition':
+            for name in names:
+                if name.casefold() in active:
+                    order = int(plugins.priority(name))
+                    path = str(self._organizer.resolvePath(name))
+                    ordered.append((order, name, path))
+            ordered.sort()
+            if not ordered or ordered[0][0] < 0 or len({row[0] for row in ordered}) != len(ordered):
+                return None
+        return {'instance_id': stable_instance_id(Path(self._organizer.basePath())),
+                'profile': str(self._organizer.profilePath()), 'providers': providers,
+                'can_inspect': domain == 'skyrimspecialedition', 'ordered': ordered, 'base': base,
+                'archives': archives,
+                'record_format_supported': supported}
+
+    def _reinstall(self, name: str, archive: str) -> str:
+        from .reinstall import reinstall
+
+        return reinstall(self._organizer, name, archive) if self._active and self._organizer is not None else 'mod'
 
     def _profiles_snapshot(self) -> dict | None:
         """Which of this instance's profiles have each mod enabled. MO2 keeps every profile in one folder, the

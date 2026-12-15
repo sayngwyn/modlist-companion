@@ -539,7 +539,7 @@ def test_plus_metadata_that_does_not_fit_gives_warnings_not_errors():
     assert "Full" in selected(result.event)
 
 
-def test_plus_metadata_repeated_names_match_in_order():
+def test_plus_metadata_repeated_names_are_unresolved():
     xml = """<config><installSteps order="Explicit">
       <installStep name="S"><optionalFileGroups>
         <group name="G" type="SelectAny"><plugins order="Explicit"><plugin name="same"/><plugin name="same"/><plugin name="other"/></plugins></group>
@@ -549,8 +549,8 @@ def test_plus_metadata_repeated_names_match_in_order():
                                                    {"name": "G", "plugins": ["same"]}]}]}
     result, _ = build(xml, Selection.from_plus_metadata(metadata))
     flags = [(o["id"], o["selected"]) for o in (o for g in result.event["steps"][0]["groups"] for o in g["options"])]
-    assert flags == [("step:0/group:0/option:0", True), ("step:0/group:0/option:1", True),
-                     ("step:0/group:0/option:2", False), ("step:0/group:1/option:0", True)]
+    assert all(not selected for _identity, selected in flags)
+    assert any("ambiguous" in warning for warning in result.warnings)
 
 
 @pytest.mark.parametrize("payload", [{}, {"steps": "x"}, {"steps": [1]}, {"steps": [{"groups": 3}]},

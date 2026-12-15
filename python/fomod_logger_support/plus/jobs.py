@@ -19,7 +19,7 @@ from ..archive.sevenzip import ArchiveError, Limits
 from ..core.storage import validate_event
 from . import record as plus_record
 
-EDITION_VERSION = "1.0.7"
+EDITION_VERSION = "1.1.0"
 NAMES_ONLY_INSTALLER = "Modlist Companion (names saved by FOMOD Plus)"
 _EVENT_NAMESPACE = uuid.UUID("9d1c6a0e-7a5b-4d5e-9c2f-3b7a21d0c6f4")
 
@@ -84,18 +84,6 @@ def names_only_event(job: RebuildJob, reason: str) -> dict[str, Any]:
     hand, in the order it saved them. Nothing else about them is known."""
 
     parsed = plus_record.parse_record(job.record)
-    steps = []
-    for s, raw_step in enumerate(parsed["steps"]):
-        groups = []
-        for g, raw_group in enumerate(raw_step.get("groups", [])):
-            options = []
-            for name, picked in ([(n, True) for n in raw_group.get("plugins", [])]
-                                 + [(n, False) for n in raw_group.get("deselected", [])]):
-                options.append({"id": f"step:{s}/group:{g}/option:{len(options)}", "name": name,
-                                "selected": picked, "enabled": True})
-            groups.append({"id": f"step:{s}/group:{g}", "name": str(raw_group.get("name", "")),
-                           "type": "SelectAny", "options": options})
-        steps.append({"id": f"step:{s}", "name": str(raw_step.get("name", "")), "visible": True, "groups": groups})
     archive_name = Path(job.archive_path.replace("\\", "/")).name if job.archive_path else ""
     notes = [reason, "only the option names FOMOD Plus saved are listed: not their plugins, files or the "
                      "groups' rules, so missed patches and file lookups cannot use this install"]
@@ -106,10 +94,10 @@ def names_only_event(job: RebuildJob, reason: str) -> dict[str, Any]:
         "completed_at": job.when,
         "instance": {"id": job.instance_id, "label": job.instance_label},
         "source": {"archive": archive_name, "reinstallation": job.reinstallation, "reconstructed": True,
-                   "reconstruction_notes": notes},
+                   "reconstruction_notes": notes, "saved_plus_record": parsed},
         "mod": {"name": job.mod_name, "version": job.mod_version, "nexus_id": job.nexus_id},
         "installer": {"name": NAMES_ONLY_INSTALLER, "version": EDITION_VERSION, "upstream_commit": "unknown"},
-        "steps": steps,
+        "steps": [],
     }
     if job.kind == "scan":
         event["source"]["scanned"] = True        # found already installed: not a change the list's history saw
@@ -132,6 +120,9 @@ def _run_job(job: RebuildJob, cancelled: Any) -> JobResult:
         selection = Selection.from_plus_metadata(job.record)
     except ValueError as error:
         return JobResult(job, FAILED, reason=f"FOMOD Plus's saved choices for {job.mod_name} cannot be read: {error}")
+    if job.kind == "scan":
+        event = names_only_event(job, "The download cannot be verified as the archive used for this install.")
+        return JobResult(job, NAMES_ONLY, event, reason="FOMOD Plus saved labels; the archive used is unknown")
     archive = Path(job.archive_path) if job.archive_path else None
     if archive is None:
         return _names_only(job, "the mod's download archive is not recorded")
@@ -154,12 +145,12 @@ def _run_job(job: RebuildJob, cancelled: Any) -> JobResult:
         return _names_only(job, f"the download archive {archive.name} cannot be read ({error})")
     except Exception as error:   # the FOMOD inside, or the reader: any failure still leaves the names
         return _names_only(job, f"the FOMOD in {archive.name} cannot be rebuilt ({type(error).__name__}: {error})")
+    uncertain = [warning for warning in built.warnings if warning.startswith(("saved step ", "saved group ", "saved option "))]
+    if uncertain:
+        event = names_only_event(job, "Some saved labels do not identify a single installer option.")
+        return JobResult(job, NAMES_ONLY, event, reason="Some saved labels are ambiguous or missing", warnings=uncertain)
     event = built.event
     notes = event["source"].setdefault("reconstruction_notes", [])
-    if job.kind == "scan":
-        event["source"]["scanned"] = True        # found already installed: not a change the list's history saw
-        notes.insert(0, "the mod was installed before Modlist Companion saw it; this install was rebuilt from its "
-                        "download archive and what FOMOD Plus saved")
     if job.plugin_states:
         notes.append("the FOMOD's file conditions were checked against the plugins MO2 lists now, not those "
                      "at install time")

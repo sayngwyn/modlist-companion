@@ -4,7 +4,7 @@
 
 # Modlist Companion
 
-The ultimate companion for a happy modlist. See your recorded choices, check possible missed patches, and follow what changed in your mod list.
+The ultimate companion for a happy modlist. Check for patches you may have skipped, see which plugins change the same settings, and reopen the installer in MO2.
 
 ## Coming from FOMOD Logger
 
@@ -19,21 +19,32 @@ Started MO2 before the file was in place? It won't look again. Close MO2, back u
 
 ## How it works
 
-- **Keep your choices.** Open Companion from MO2's tools menu to search recorded installer pages and options. Show all, picked or skipped options, or the full install history, and leave a reminder on an option.
+- **Keep your choices.** Open Companion from MO2's tools menu to search recorded installer pages and options. Show all, picked or skipped options, or the full install history, and leave a reminder on an option. Click a colored total to filter the mod list. Click it again to clear that filter. **Installers only** hides plain installs.
 - **Record every mod.** Plain archives and folders added to your list get a record too, including their files and plugins. **More > Scan existing mods...** fills in mods that are not recorded yet.
 - **Follow your list history.** See installs, removals, updates, renames, changes to mod and plugin order, enabled states, profile switches, and programs started through MO2. Filter by profile or kind, search, or show changes since the last program ran.
+- **Keep personal notes.** Select a mod and open **My choices…** to record **What I remember** and **For next time** separately. Blank or Unknown means you have not recorded a choice. Save notes for the current MO2 profile and the selected install record; open an older record to see its notes. These notes do not change installer records, alerts or list history.
 
-<p align="center"><img alt="Companion's list history with mod changes grouped by day and program runs marked in the timeline; example data" src="https://sayngwyn.com/img/page/modlist-companion/list-history-v1.png"></p>
+In **My choices…**, choose an archive and select **Load options** to browse its options and record your own recollections or plans against an option. Select an option and choose **Compare files** to compare its files with the current mod folder. The selected archive and current files do not prove what was offered or picked during an earlier install. For an older or removed record, current paths are not supplied automatically: notes remain available, and an archive can be chosen manually. File comparison also needs an available current mod folder.
+
+<p align="center"><img alt="Companion's list history with mod changes grouped by day and program runs marked in the timeline; example data" src="https://sayngwyn.com/img/page/modlist-companion/list-history-1-1-0.png"></p>
+
+<p align="center"><img alt="Filter possible missed patches and review a skipped installer option (example data)" src="https://sayngwyn.com/img/page/modlist-companion/patch-checks-1-1-0.png"></p>
 
 ## What you get
 
 - **Patch checks.** See possible missed patches, missing masters and installed patches that are switched off. New-patch alerts appear in MO2 when a newly installed mod makes an earlier skipped patch relevant.
 - **An update helper.** See new, renamed and removed installer options, plus what you picked differently this time.
-- **File lookup and comparison.** **More > Which option installed...?** connects a file or plugin to its installer option. **More > Compare choices...** compares installs, copies of a mod or two MO2 instances. Profile notes show where each mod is enabled.
+- **Check your patches.** Open **Cross-patches > Check for duplicate patches…** to find identical plugin files and patches that might overlap. In Skyrim Special Edition, **Review plugin conflicts…** shows which active plugins change the same fields and which loads last. You can jump to an installer option when Companion finds a match. Check the details before removing anything. Two mods can edit the same area and still work together.
+- **Reinstall from a record.** Choose Reinstall on a current mod or a missed patch to open its saved download in MO2. You choose the installer options and, when MO2 offers it, whether to merge or replace. Keep your download archive for this to work.
+- **File lookup and comparison.** **More > Which option installed...?** can help identify an installer option associated with a file or plugin. **More > Compare choices...** compares installs, copies of a mod or two MO2 instances. Profile notes show where each mod is enabled.
 - **Exports you can keep.** Save an install guide as Markdown or HTML, a choices file, or recorded installs and reminders as JSON. The List history page separately exports list changes as Markdown or plain text.
-- **Languages.** English, plus a built-in Russian translation that switches on by itself when MO2's language is Russian (MO2 Settings, General, Language). Every other language shows English.
+- **Languages.** English, plus a built-in Russian translation that switches on by itself when MO2's language is Russian (MO2 Settings, General, Language). If MO2 has no language set or its settings file is missing, Companion checks your system language. If the file exists but cannot be read, Companion uses English. Other languages use English. Logs, exports and the standard edition’s native installer stay in English. The Russian translation has not yet had a native-speaker review.
 
-<p align="center"><img alt="Comparison of two copies of a mod, showing different texture resolution, normal-map and snow-cap choices; example data" src="https://sayngwyn.com/img/page/modlist-companion/compare-choices-v1.png"></p>
+The conflict review is a guide to selected records and fields, not a complete conflict check. A shared record or cell does not necessarily mean there is a problem, and matching values do not prove a load order is safe. Some files or fields may be unsupported or unavailable. Review the details before changing your load order or removing a mod. Installer links can be reconstructed or possible matches, and an archive name does not prove its contents are unchanged.
+
+<p align="center"><img alt="Review changes to the same plugin field and trace them to installer choices (example data)" src="https://sayngwyn.com/img/page/modlist-companion/plugin-conflicts-1-1-0.png"></p>
+
+<p align="center"><img alt="Comparison of two copies of a mod, showing different texture resolution, normal-map and snow-cap choices; example data" src="https://sayngwyn.com/img/page/modlist-companion/compare-choices-1-1-0.png"></p>
 
 
 ## Install
@@ -44,13 +55,13 @@ Install **one edition**, never both.
 
 | Your FOMOD installer | Companion edition |
 |---|---|
-| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.0.7.zip` |
-| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.0.7.zip` |
+| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.1.0.zip` |
+| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.1.0.zip` |
 
 1. Close MO2 and back up any existing Companion data.
 2. Upgrading from **FOMOD Logger 1.x**? Follow [Coming from FOMOD Logger](#coming-from-fomod-logger) above first.
 3. Switching from Companion's Plus edition? Remove `plugins/fomod_logger_plus.py`, `fomod_logger_plus_docs/` and `fomod_logger_plus-manifest.json` first. Both editions share `plugins/fomod_logger_support/`; the package you extract supplies that folder.
-4. Extract `modlist-companion-1.0.7.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** MO2's stock `installer_fomod.dll` is left alone.
+4. Extract `modlist-companion-1.1.0.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** MO2's stock `installer_fomod.dll` is left alone.
 5. Start MO2. **FOMOD Logger** and **FOMOD Logger Native Installer** should load without a problem notice. Open **Modlist Companion** from the tools menu and install a FOMOD mod as usual.
 
 The plugin keeps its internal FOMOD Logger names for compatibility. Its data is in `<MO2 plugin data folder>/fomod_logger/`; the Plus edition uses a separate folder.
@@ -60,7 +71,7 @@ Full upgrade, rollback and uninstall instructions are in the [install guide](htt
 
 ## Choose what it does
 
-The window's **Theme** menu offers **sayngwyn**, **Light**, **Dark** and **Match MO2**, in that order. The first three use their own colours; Match MO2 follows the host theme.
+The window's **Theme** menu offers **sayngwyn**, **Light**, **Dark** and **Match MO2**, in that order. The first three use their own colors. Match MO2 follows the host theme.
 
 In **Settings > Plugins**, you can turn on opening Companion when MO2 starts (off by default), or turn off new-patch notices. Reminders and the picked/skipped filters are in Companion's window.
 
@@ -79,7 +90,7 @@ The standard edition also restores previous picks on reinstall by default (`rest
 
 <details><summary>Build it yourself</summary>
 
-The matching `-source.zip` is published beside each binary package. The full edition's source includes the pinned uibase source and licence evidence; the Plus source contains the tracked project tree. Package manifests identify the build commit and matching source archive by SHA-256.
+The matching `-source.zip` is published beside each binary package. The full edition's source includes the pinned uibase source and license evidence; the Plus source contains the tracked project tree. Package manifests identify the build commit and matching source archive by SHA-256.
 
 See the [build contract](https://github.com/sayngwyn/modlist-companion/blob/main/docs/BUILD_CONTRACT.md) for Python 3.12, Qt 6.7.1, MSVC, the pinned dependencies and exact-commit packaging. Run `python -m pytest -q` and `pyright` in a development checkout. Viewer tests additionally need MO2's bundled PyQt6; native tests need a built `previous_choices_test.exe`. Keep test windows off the desktop with the supplied gallery helper.
 
@@ -117,15 +128,18 @@ Like the look of this window? Get [Sayngwyn Theme for Mod Organizer 2](https://w
 
 - **Mod Organizer 2 team** (Tannin, thosrtanner and contributors) for MO2 and the FOMOD installer this plugin builds on.
 - **aglowinthefield** for FOMOD Plus, whose saved choices the Plus edition reads.
+- **JudgeDread11** for suggesting the reinstall button and a way to check for duplicate patches.
 - **Qt and PyQt** (The Qt Company, Riverbank Computing) for the window.
 - **Python and SQLite** for storing your records.
+- **Natanael Gama and Christian Thalmann** for [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) and [Cormorant Garamond](https://github.com/google/fonts/tree/main/ofl/cormorantgaramond), the fonts Sayngwyn Serif is built from.
+- The sayngwyn skull mark is based on commissioned artwork.
 
 Source code: [GitHub](https://github.com/sayngwyn/modlist-companion).
 
-Made with AI. Claude contributed heavily under my direction: I decided what it does and checked it, and the AI wrote most of the code, its tests and these docs.
+Made with AI. Under my direction, Claude and OpenAI Codex wrote most of the code and helped with the interface, tests, documentation, Russian translation and screenshot layouts.
 
-## Licence
+## License
 
 The combined release uses GNU GPL version 3 only. Upstream MO2 files retain their original GPL version 3-or-later grant. See [LICENSE](https://github.com/sayngwyn/modlist-companion/blob/main/LICENSE), [THIRD_PARTY_NOTICES.md](https://github.com/sayngwyn/modlist-companion/blob/main/THIRD_PARTY_NOTICES.md) and [MODIFICATIONS.md](https://github.com/sayngwyn/modlist-companion/blob/main/MODIFICATIONS.md).
 
-The sayngwyn skull mark is © sayngwyn, all rights reserved. It is not covered by this project's GPL-3.0 licence and is included only for this program's window. Forks must remove or replace it. The Sayngwyn Serif font is under the SIL Open Font License 1.1 (`OFL.txt` beside it).
+The sayngwyn skull mark is © sayngwyn, all rights reserved. It is not covered by this project's GPL-3.0 license and is included only for this program's window. Forks must remove or replace it. The Sayngwyn Serif font is under the SIL Open Font License 1.1 (`OFL.txt` beside it).
