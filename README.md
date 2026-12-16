@@ -85,6 +85,8 @@ The standard edition also restores previous picks on reinstall by default (`rest
 
 - **Recording starts when Companion is installed.** It cannot recover earlier FOMOD choices, except for its one-time import of a 1.x `fomod_data.json`. Scanning older mods records their files as plain installs, not their original installer choices.
 - **Use the matching edition.** The standard edition does not capture choices made by FOMOD Plus. MO2 reports the installer conflict if both are enabled.
+- **Uncertain matches.** Open this section to see weaker suggestions. For example, you might use Embers XD without its torch option. A name match alone won’t raise the missed patch count or send an alert. You can still find the option, set a reminder or choose Not needed.
+- **Optional components.** A recorded choice can help when one of its files is still in the enabled mod’s folder and the installer lists a unique destination for it. This checks the file path, not its contents or which mod wins a conflict. Old Plus records and scans can lack that detail.
 - **Checks are guidance.** A possible missed patch is a reason to look at the installer, not a promise that the patch is needed. Older records may need a reinstall to include patch information.
 - **History has limits.** Changes made while MO2 was closed are marked "found at MO2 start"; that is the discovery time. Program history covers programs launched through MO2, keeps their name and path but never their arguments, and retains the newest 50,000 entries per instance.
 - **Your data stays separate.** Packages contain plugin files and documents, never your recorded history. Back up the plugin data before upgrading; a rollback may also need the matching data backup.

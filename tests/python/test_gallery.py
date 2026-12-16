@@ -71,6 +71,9 @@ def test_scenario_cards_come_out_as_designed(name, tmp_path):
     states = Counter(item["state"] for item in result["missed"])
     for state, number in (scenario.expect.get("states") or {}).items():
         assert states[state] == number, (name, state, dict(states))
+    if "suggestions" in scenario.expect:
+        assert len(result["suggestions"]) == scenario.expect["suggestions"]
+        assert all(card["confidence_reason"] for card in result["suggestions"])
     assert states["missing"] >= scenario.expect.get("min_missing", 0)
     if name == "every_state":
         assert set(states) == {"missing", "missing-masters", "picked-disabled", "patch-disabled", "needs-disabled"}

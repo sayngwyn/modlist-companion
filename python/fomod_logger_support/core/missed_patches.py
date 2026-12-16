@@ -12,6 +12,9 @@ Nothing here decides that a patch is required; it lists what is worth a look.
 from __future__ import annotations
 
 import re
+import os
+import stat
+from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable
 
 from .words import Trf, english_trf
@@ -334,6 +337,9 @@ def _candidates(event: dict[str, Any]) -> Iterable[dict[str, Any]]:
                     "label_kind": "" if option.get("name") else "unnamed",
                     "step_name": step.get("name", ""),
                     "group_name": group.get("name", ""),
+                    "group_key": (step.get("id", ""), group.get("id", "")),
+                    "exclusive": group.get("type") in _CHOOSE_ONE,
+                    "hidden_step": step.get("visible") is False,
                     "available": bool(option.get("enabled")) and bool(step.get("visible")),
                     "automatic": False,
                     "evidence": option,
@@ -348,6 +354,8 @@ def _candidates(event: dict[str, Any]) -> Iterable[dict[str, Any]]:
             "label_kind": "automatic_install",
             "step_name": "",
             "group_name": "",
+            "group_key": None,
+            "exclusive": False,
             "available": False,
             "automatic": True,
             "evidence": item,
@@ -369,6 +377,112 @@ def _picked(event: dict[str, Any]) -> Iterable[dict[str, Any]]:
             yield {"option_id": "", "label": "Automatic install", "label_kind": "automatic_install",
                    "step_name": "", "group_name": "",
                    "automatic": True, "evidence": item}
+
+
+def _safe_file(root: str, destination: str) -> bool:
+    """Check one exact file, rejecting path escapes and reparse points at every level."""
+    path = PureWindowsPath(destination)
+    if (not root or root.startswith(("\\\\", "//")) or not os.path.isabs(root)
+            or path.is_absolute() or path.drive or path.root or not path.parts):
+        return False
+    if any(part in (".", "..") or ":" in part for part in path.parts):
+        return False
+    current = Path(root)
+    try:
+        # Reject reparse points anywhere along the root as well as below it.
+        for ancestor in reversed(current.parents):
+            info = os.lstat(ancestor)
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                return False
+        for part in (None, *path.parts):
+            if part is not None:
+                current = current / part
+            info = os.lstat(current)
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                return False
+        return stat.S_ISREG(info.st_mode)
+    except (OSError, ValueError):
+        return False
+
+
+def _component_proof(label: str, needs: list[str], context: dict[str, Any]) -> bool:
+    """Exact current native selection and a verified destination in its enabled provider.
+
+    This deliberately declines scans, reconstructed/manual records, folder mappings,
+    ambiguous provider names, and selection labels that only restate the target mod.
+    """
+    origins, roots, enabled = context["origins"], context["roots"], context["enabled"]
+    providers = {origins.get(_fold(n), n) for n in needs}
+    if len(providers) != 1:
+        return False
+    provider = next(iter(providers))
+    if _fold(provider) not in enabled or _fold(provider) not in roots:
+        return False
+    related = context["providers"].get(_fold(provider), [])
+    if len(related) != 1:
+        return False
+    event = related[0]
+    source = event.get("source", {})
+    if source.get("scanned") or source.get("unverified_plus") or "saved_plus_record" in source:
+        return False
+    installer = event.get("installer", {}).get("name")
+    explicit = source.get("plus_explicit_ids")
+    if source.get("reconstructed"):
+        if installer != "Modlist Companion (reconstructed from archive)" or not isinstance(explicit, list) or not explicit:
+            return False
+    elif installer != "FOMOD Logger Native Installer" or explicit is not None:
+        return False
+    indexed = context["indexes"]
+    if _fold(provider) not in indexed:
+        all_items = [option for step in event.get("steps", []) for group in step.get("groups", [])
+                     for option in group.get("options", [])] + list(event.get("automatic_installs", []) or [])
+        if event.get("required_files"):
+            all_items.append(event["required_files"])
+        if any(item.get("files_truncated") for item in all_items):
+            indexed[_fold(provider)] = None
+        else:
+            counts: dict[str, int] = {}
+            folders: set[str] = set()
+            for item in all_items:
+                for entry in item.get("files", []) or []:
+                    destination = _file_key(entry)[1]
+                    if entry.get("kind") == "file":
+                        counts[destination] = counts.get(destination, 0) + 1
+                    elif entry.get("kind") == "folder":
+                        folders.add(destination)
+            indexed[_fold(provider)] = (list(_picked(event)), counts, folders)
+    data = indexed[_fold(provider)]
+    if data is None:
+        return False
+    picks, counts, folders = data
+    label_words = f" {_words(label)} "
+    for picked in picks:
+        if explicit is not None and picked["option_id"] not in explicit:
+            continue
+        option = picked["evidence"]
+        phrase = _words(picked["label"])
+        if (picked["automatic"] or len(phrase) < _MIN_NAME_LENGTH or phrase in _GENERIC
+                or phrase in {_words(provider), *(_words(_stem(n)) for n in needs)}
+                or f" {phrase} " not in label_words or option.get("files_truncated")):
+            continue
+        for entry in option.get("files", []) or []:
+            if (entry.get("kind") != "file" or entry.get("escapes") or not entry.get("source")
+                    or not entry.get("destination")):
+                continue
+            destination = _file_key(entry)[1]
+            parts = destination.split("\\")
+            prefixes = {"", destination, *("\\".join(parts[:i]) for i in range(1, len(parts)))}
+            if counts.get(destination) != 1 or prefixes & folders:
+                continue
+            key = (str(roots[_fold(provider)]), str(entry["destination"]))
+            cache = context["files"]
+            if key not in cache:
+                if len(cache) >= 32:
+                    return False
+                cache[key] = _safe_file(*key)
+            if cache[key]:
+                return True
+    return False
 
 
 def item_label(item: dict[str, Any], trf: Trf = english_trf) -> str:
@@ -467,6 +581,22 @@ def find_missed_patches(
         (reminded if review.get("state", "pending") == "pending" else settled).update(keys)
 
     missed = []
+    suggestions = []
+    uncertain_keys: set[tuple[str, str]] = set()
+    # Materialize once: callers may supply a generator, and component evidence is
+    # restricted to current records in this exact instance.
+    events = [event for event in events if event.get("instance", {}).get("id") == instance_id
+              and not event.get("removed_at")]
+    providers_by_name: dict[str, list[dict[str, Any]]] = {}
+    for event in events:
+        providers_by_name.setdefault(_fold(event.get("mod", {}).get("name", "")), []).append(event)
+    proof_context: dict[str, Any] = {
+        "providers": providers_by_name,
+        "origins": {_fold(k): v for k, v in (load_order.get("plugin_origins") or {}).items()},
+        "roots": {_fold(k): v for k, v in (load_order.get("mod_roots") or {}).items()},
+        "enabled": {_fold(v) for v in load_order.get("mods", [])},
+        "indexes": {}, "files": {},
+    }
     without_evidence = 0
     for event in events:
         if event.get("instance", {}).get("id") != instance_id or event.get("removed_at"):
@@ -482,21 +612,65 @@ def find_missed_patches(
         own_needs = own_requirements(event, lookup)
         mod_name = event.get("mod", {}).get("name", "")
 
-        for candidate in _candidates(event):
-            key = (event["event_id"], candidate["option_id"])
-            if key in settled:
-                continue
+        candidates = list(_candidates(event))
+        # A master repeated across several differently named options is a hub
+        # dependency, not proof of the optional component named by any one row.
+        master_labels: dict[str, set[str]] = {}
+        all_options = [option for step in event.get("steps", []) for group in step.get("groups", [])
+                       for option in group.get("options", [])]
+        for option in all_options:
+            for name in option.get("masters", []):
+                if _fold(name) not in base and _fold(name) not in own:
+                    master_labels.setdefault(_fold(name), set()).add(_words(option.get("name", "")))
+        shared = {key for key, labels in master_labels.items() if len(labels) >= 3}
+        # Two branches can offer identically named alternatives. A plugin
+        # condition inside an invisible page says nothing about the flag
+        # that hid that page. Keep the duplicate out of the main count.
+        offered_labels = {_words(option["name"]) for step in event.get("steps", []) if step.get("visible")
+                          for group in step.get("groups", []) for option in group.get("options", [])
+                          if option.get("name") and (option.get("enabled") or option.get("selected"))}
+        classified = []
+        for candidate in candidates:
             evidence = candidate["evidence"]
-            plugins = evidence.get("plugins", [])
-            if any(_fold(plugin) in active for plugin in plugins):
-                continue  # already in the list, e.g. installed from another archive
-
             found = lookup.target(evidence, candidate["label"], own=own, mod_name=mod_name,
                                   automatic=candidate["automatic"], available=candidate["available"],
                                   own_needs=own_needs, group=candidate["group_name"])
-            if found is None:
+            if found is not None:
+                kind, needs, state = found
+                proof = (state == "missing" and (kind == "name" or candidate["exclusive"] or
+                         (kind == "masters" and all(_fold(n) in shared for n in needs))) and
+                         _component_proof(candidate["label"], needs, proof_context))
+                classified.append((candidate, kind, needs, state, proof))
+        # Consider all siblings, including dismissed ones. Equal target evidence
+        # cannot select a variant; an independently proven component can.
+        variants: dict[tuple[Any, tuple[str, ...]], list[bool]] = {}
+        proof_counts: dict[tuple[str, ...], int] = {}
+        for candidate, kind, needs, state, proof in classified:
+            if proof:
+                signature = tuple(sorted(_fold(n) for n in needs))
+                proof_counts[signature] = proof_counts.get(signature, 0) + 1
+            if candidate["exclusive"]:
+                key = (candidate["group_key"], tuple(sorted(_fold(n) for n in needs)))
+                variants.setdefault(key, []).append(proof)
+        variant_stats = {key: (len(values), sum(values)) for key, values in variants.items()}
+
+        for candidate, kind, needs, state, proof in classified:
+            if proof_counts.get(tuple(sorted(_fold(n) for n in needs)), 0) > 1:
+                proof = False
+            key = (event["event_id"], candidate["option_id"])
+            evidence = candidate["evidence"]
+            plugins = evidence.get("plugins", [])
+            variant_key = (candidate["group_key"], tuple(sorted(_fold(n) for n in needs)))
+            sibling_count, proven_count = variant_stats.get(variant_key, (0, 0))
+            ambiguous = sibling_count > 1 and not (proof and proven_count == 1)
+            hidden_alternative = (candidate.get("hidden_step") and _words(candidate["label"]) in offered_labels)
+            reason = ("variant" if ambiguous or hidden_alternative else
+                      "name" if kind == "name" and not proof else
+                      "shared" if kind == "masters" and all(_fold(n) in shared for n in needs) and not proof else "")
+            if reason:
+                uncertain_keys.add(key)
+            if key in settled or any(_fold(plugin) in active for plugin in plugins):
                 continue
-            kind, needs, state = found
             # The patch plugin itself is installed, only switched off.
             patch_off = off(plugins)
             if patch_off and state == "missing":
@@ -504,7 +678,7 @@ def find_missed_patches(
             label, label_kind = candidate["label"], candidate.get("label_kind", "")
             if candidate["automatic"]:
                 label, label_kind = f"Automatic patch for {', '.join(needs)}", "automatic_patch"
-            missed.append({
+            item = {
                 "event_id": event["event_id"],
                 "mod_name": mod_name,
                 "option_id": candidate["option_id"],
@@ -520,7 +694,20 @@ def find_missed_patches(
                 "reminder": key in reminded,
                 "state": state,
                 "disabled": patch_off if state == "patch-disabled" else off(needs),
-            })
+            }
+            if proof and not ambiguous:
+                item["component_verified"] = True
+            # Disabled and missing-master entries are actionable status reports,
+            # never silently changed into hypothetical missing suggestions.
+            if reason and (state == "missing" or kind == "name"):
+                item["confidence_reason"] = reason
+                # Name evidence alone does not justify an alert even when the
+                # candidate's own plugin is switched off. Keep that evidence on
+                # the suggestion, which has the requested missing-card shape.
+                item["state"] = "missing"
+                suggestions.append(item)
+            else:
+                missed.append(item)
 
         # Options that were picked and installed, but whose plugin is switched
         # off now (MO2 leaves a newly installed plugin unchecked, for one).
@@ -561,4 +748,6 @@ def find_missed_patches(
     states = {"missing": 0, "missing-masters": 1, "picked-disabled": 2, "patch-disabled": 3, "needs-disabled": 4}
     missed.sort(key=lambda item: (states[item["state"]], order[item["kind"]],
                                   _fold(item["mod_name"]), _fold(item["label"])))
-    return {"missed": missed, "events_without_evidence": without_evidence}
+    suggestions.sort(key=lambda item: (order[item["kind"]], _fold(item["mod_name"]), _fold(item["label"])))
+    return {"missed": missed, "suggestions": suggestions, "uncertain_keys": uncertain_keys,
+            "events_without_evidence": without_evidence}

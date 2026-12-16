@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- A name alone no longer triggers a missed patch alert. Look under Uncertain matches if you want to check those options.
+- Companion also checks for competing installer options and requirements shared by several patches. Having the base mod alone can leave the match uncertain.
+- When a recorded choice points to a file unique to that option, Companion can check whether the file is still in the enabled mod’s folder.
+
 ## 1.3.0
 
 - Both editions now include Spanish, Brazilian Portuguese, German, Italian, Japanese and Korean. Choose your language in MO2 Settings > General > Language, then restart MO2. No separate language pack is needed.

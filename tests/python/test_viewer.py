@@ -779,7 +779,8 @@ def test_window_lists_a_changed_installer_with_its_new_patches_and_settles_it_wi
     assert not any("Elsewhere" in text for text in titles)  # its mod isn't in the list: not called out
     # It sits between "Present but plugin disabled" and "To revisit", and adds nothing to the header chips.
     order = [window.side.itemAt(i).widget() for i in range(window.side.count())]
-    assert order.index(window.off_box) + 1 == order.index(box) and order.index(box) + 1 == order.index(window.review_box)
+    assert order.index(window.off_box) + 1 == order.index(window.suggestions_box) == order.index(box) - 1
+    assert window.suggestions_box.isHidden() and order.index(box) + 1 == order.index(window.review_box)
     assert window.missed_chip.text() == "1 possible missed patch"  # the skipped patch is counted once, as before
     assert len(window.snapshot.missed) == 1 and window.revisit_chip.isHidden()
 
@@ -2027,3 +2028,30 @@ def test_in_russian_the_dialogs_set_their_own_close_button_text(qt, tmp_path, in
         window.deleteLater()
     finally:
         i18n.set_language("en")
+
+
+def test_uncertain_matches_are_quiet_collapsible_and_dismissible(qt, tmp_path, installation_event):
+    event = deepcopy(installation_event)
+    skipped = event["steps"][0]["groups"][1]["options"][0]
+    skipped.update(name="Embers XD Torch", plugins=[], detects=[])
+    order = {"instance_id": event["instance"]["id"], "active_plugins": ["Embers XD.esp"],
+             "base_plugins": [], "mods": []}
+    db = _store(tmp_path, event)
+    window = _window(qt, db, load_order=lambda: order)
+    assert not window.snapshot.missed and window.missed_chip.isHidden()
+    box = window.suggestions_box
+    assert box.isVisibleTo(window) and window.suggestions_count.text() == "1"
+    assert [i["label"] for i in window.snapshot.suggestions] == ["Embers XD Torch"]
+    toggle = box.findChildren(qt.QToolButton)[0]
+    assert toggle.isChecked()
+    toggle.click()
+    _settle()
+    assert window._settings["show_suggestions"]
+    buttons = [b.text() for b in box.findChildren(qt.QPushButton) if b.isVisibleTo(window)]
+    assert "Show" in buttons and "Not needed" in buttons and "Reinstall…" not in buttons
+    assert any("Embers XD.esp" in l.text() for l in box.findChildren(qt.QLabel) if l.isVisibleTo(window))
+    window.apply_reminder(event["event_id"], skipped["id"], "save", "", "dismissed")
+    assert not window.snapshot.suggestions and not window.snapshot.missed and box.isHidden()
+    window.apply_reminder(event["event_id"], skipped["id"], "remove")
+    assert len(window.snapshot.suggestions) == 1 and not window.snapshot.missed
+    window.close()

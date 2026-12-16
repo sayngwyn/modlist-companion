@@ -792,6 +792,11 @@
   {"source": "…and {n:,} more files. Search for one to find it.", "translation": {"other": "…另有 {n:,} 個檔案。可通過搜尋尋找。"}},
   {"source": "…and {n:,} more only in {side}", "context": "files", "translation": {"other": "…另有 {n:,} 個檔案僅 {side} 有"}},
   {"source": "…and {n} more.", "context": "problems", "translation": {"other": "…另有 {n} 項。"}},
-  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"other": "−{n} 項已取消選擇"}}
+  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"other": "−{n} 項已取消選擇"}},
+  {"source": "Uncertain matches", "translation": "不確定的相符項目"},
+  {"source": "These options may not apply to you. They don’t count as missed patches or trigger alerts.", "translation": "這些選項可能不適用於你。它們不會計入漏裝的修補程式數量，也不會觸發通知。"},
+  {"source": "Several patches here require {mods}. That alone doesn’t tell us if you need this one.", "translation": "這裡有多個修補程式都需要 {mods}。單憑這一點無法判斷你是否需要這個修補程式。"},
+  {"source": "Several alternatives match {mods}. Check which one you use, if any.", "translation": "有多個選項與 {mods} 相符。請確認你使用的是哪一個，也可能都沒用。"},
+  {"source": "This matches a recorded choice for {mods}. A file from that choice is still installed.", "translation": "此選項與你安裝 {mods} 時記錄的選擇相符。該選擇所安裝的檔案中至少有一個仍在。"}
  ]
 }

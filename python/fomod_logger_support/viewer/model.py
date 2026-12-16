@@ -63,6 +63,7 @@ class Snapshot:
     instances: list[dict[str, str]] = field(default_factory=list)
     reviews: list[dict[str, Any]] = field(default_factory=list)
     missed: list[dict[str, Any]] = field(default_factory=list)
+    suggestions: list[dict[str, Any]] = field(default_factory=list)
     missed_available: bool = False
     without_evidence: int = 0
     cross_patches: list[dict[str, Any]] = field(default_factory=list)
@@ -128,6 +129,14 @@ def load(database: Path, state: ViewState,
                                              order, snapshot.reviews)
                 snapshot.missed_available = True
                 snapshot.missed = result["missed"]
+                snapshot.suggestions = result.get("suggestions", [])
+                # A changed option is still new even when its patch match is uncertain.
+                uncertain = result["uncertain_keys"]
+                for change in snapshot.compared:
+                    for entry in change["patches"]:
+                        if (change["event_id"], entry["option_id"]) in uncertain:
+                            entry["patch"] = None
+                    change["patches"] = [entry for entry in change["patches"] if entry["patch"]]
                 snapshot.without_evidence = result["events_without_evidence"]
                 rows = store.patch_alerts(order["instance_id"]) if order.get("instance_id") else []
                 snapshot.alerts = live_alerts(rows, snapshot.missed, snapshot.reviews)[0] if rows else []

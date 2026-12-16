@@ -19,7 +19,7 @@ from ..archive.sevenzip import ArchiveError, Limits
 from ..core.storage import validate_event
 from . import record as plus_record
 
-EDITION_VERSION = "1.3.0"
+EDITION_VERSION = "1.3.1"
 NAMES_ONLY_INSTALLER = "Modlist Companion (names saved by FOMOD Plus)"
 _EVENT_NAMESPACE = uuid.UUID("9d1c6a0e-7a5b-4d5e-9c2f-3b7a21d0c6f4")
 
@@ -150,6 +150,8 @@ def _run_job(job: RebuildJob, cancelled: Any) -> JobResult:
         event = names_only_event(job, "Some saved labels do not identify a single installer option.")
         return JobResult(job, NAMES_ONLY, event, reason="Some saved labels are ambiguous or missing", warnings=uncertain)
     event = built.event
+    if job.kind == "install" and built.explicit_plus_ids:
+        event["source"]["plus_explicit_ids"] = list(built.explicit_plus_ids)
     notes = event["source"].setdefault("reconstruction_notes", [])
     if job.plugin_states:
         notes.append("the FOMOD's file conditions were checked against the plugins MO2 lists now, not those "

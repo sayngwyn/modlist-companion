@@ -48,6 +48,7 @@
           "description": "True when this event was rebuilt from the mod's download archive and the options picked, instead of being recorded by the installer while the user chose. Absent means it was recorded by the installer."
         },
         "unverified_plus": { "type": "boolean", "description": "Read-time safety projection of an unverified Plus record." },
+        "plus_explicit_ids": { "type": "array", "maxItems": 256, "items": { "type": "string", "pattern": "^step:[0-9]+/group:[0-9]+/option:[0-9]+$" }, "description": "Unambiguous option IDs saved by Plus during a live install. Excludes inferred choices." },
         "saved_plus_record": { "type": "object", "description": "Original FOMOD Plus labels, without a verified archive mapping." },
         "reconstruction_notes": {
           "type": "array",

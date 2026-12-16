@@ -688,6 +688,10 @@ class LoggerWindow(QWidget):
             "masters")
         self.off_box, self.off_list, self.off_count = self._section(
             tr("Present but plugin disabled"), tr("Installed, but a plugin it needs or adds is switched off."), "off")
+        self.suggestions_box, self.suggestions_list, self.suggestions_count = self._section(
+            tr("Uncertain matches"),
+            tr("These options may not apply to you. They don’t count as missed patches or trigger alerts."),
+            "changes", key="suggestions")
         self.changes_box, self.changes_list, self.changes_count = self._section(
             tr("Changed installers"),
             tr("Mods you updated or reinstalled whose installer now offers something different."), "changes")
@@ -897,6 +901,12 @@ class LoggerWindow(QWidget):
         def folded(closed: bool) -> None:
             arrow.setArrowType(Qt.ArrowType.RightArrow if closed else Qt.ArrowType.DownArrow)
             body.setVisible(not closed)
+            # Opt-in detail. Remember opening it separately so old fold preferences stay intact.
+            if key == "suggestions":
+                if self._persist_folds and bool(self._settings.get("show_suggestions")) == closed:
+                    self._settings["show_suggestions"] = not closed
+                    self._write_settings()
+                return
             saved = set(self._settings.get("folded_sections") or [])
             if self._persist_folds and (key in saved) != closed:
                 (saved.add if closed else saved.discard)(key)
@@ -905,7 +915,8 @@ class LoggerWindow(QWidget):
 
         arrow.toggled.connect(folded)
         self._arrows[key] = arrow
-        closed = key in (self._settings.get("folded_sections") or [])
+        closed = (not self._settings.get("show_suggestions", False) if key == "suggestions"
+                  else key in (self._settings.get("folded_sections") or []))
         arrow.setChecked(closed)
         folded(closed)
         self.side.addWidget(frame)
@@ -1721,6 +1732,11 @@ class LoggerWindow(QWidget):
     def _render_missed(self) -> None:
         self._alert_cards = []
         self._clear(self.missed_list)
+        self._clear(self.suggestions_list)
+        suggestions = self.snapshot.suggestions
+        self.suggestions_box.setVisible(bool(suggestions))
+        self._set_count(self.suggestions_count, len(suggestions))
+        self._fill(self.suggestions_list, "suggestions", suggestions, self._missed_card)
         self._clear(self.off_list)
         self._clear(self.masters_list)
         missing = [item for item in self.snapshot.missed if item.get("state", "missing") == "missing"]
@@ -1747,7 +1763,7 @@ class LoggerWindow(QWidget):
         self.off_chip.setVisible(bool(switched_off))
         self._fill(self.missed_list, "missed", missing, self._missed_card)
         self._fill(self.off_list, "off", switched_off, self._missed_card)
-        if self.snapshot.missed_available and not missing:
+        if self.snapshot.missed_available and not missing and not suggestions:
             self._hint(self.missed_list, tr("Nothing found among mods logged with patch details."))
         if self.snapshot.without_evidence:
             self._hint(self.missed_list, trn(
@@ -1818,6 +1834,13 @@ class LoggerWindow(QWidget):
         (``state``, ``kind``, each switched-off plugin's ``where_kind``), never from its English words."""
 
         needs = ", ".join(item["needs"])
+        reason = item.get("confidence_reason")
+        if reason == "shared":
+            return trf("Several patches here require {mods}. That alone doesn’t tell us if you need this one.", mods=needs), ""
+        if reason == "variant":
+            return trf("Several alternatives match {mods}. Check which one you use, if any.", mods=needs), ""
+        if item.get("component_verified") and item.get("state") == "missing":
+            return trf("This matches a recorded choice for {mods}. A file from that choice is still installed.", mods=needs), ""
         off = item.get("disabled", [])
 
         def switched_off(entry: dict[str, Any]) -> str:
@@ -1882,12 +1905,13 @@ class LoggerWindow(QWidget):
         reason, advice = self._why(item)
         where = " › ".join(part for part in (item["mod_name"], item.get("group_name") or item.get("step_name")) if part)
         lines = [(where, "faint"), (reason, "")]
-        new_mod = self._alerted().get((item["event_id"], item["option_id"]))
+        uncertain = layout is self.suggestions_list
+        new_mod = None if uncertain else self._alerted().get((item["event_id"], item["option_id"]))
         if new_mod:
             lines.insert(0, (trf("New: you just installed {mod}", mod=new_mod), "new"))
         if advice:
             lines.append((advice, {"missing": "", "missing-masters": "masters"}.get(item.get("state", "missing"), "off")))
-        elif not item.get("available"):
+        elif not uncertain and not item.get("available"):
             lines.append((tr("Reinstall the mod to get it; it couldn't be picked when you installed."), "mark"))
         reminder = model.pending_review(self.snapshot.reviews, item["event_id"], item["option_id"])
         if reminder:
@@ -1895,7 +1919,8 @@ class LoggerWindow(QWidget):
         actions: list[tuple[str, Callable[[], Any]]] = [
             (tr("Show", "a card button: show it in the list"),
              lambda i=item: self.navigate(i["event_id"], i["option_id"]))] if self._listed(item["event_id"]) else []
-        if self._reinstall_callback is not None and self._eligible_reinstall_event(self._event(item["event_id"])):
+        if (not uncertain and self._reinstall_callback is not None
+                and self._eligible_reinstall_event(self._event(item["event_id"]))):
             actions.append((tr("Reinstall…"), lambda i=item: self._reinstall_event(i["event_id"])))
         if reminder:
             actions.append((tr("Edit reminder"),

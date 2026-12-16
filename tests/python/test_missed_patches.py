@@ -100,8 +100,9 @@ def test_automatic_install_that_did_not_apply_is_flagged():
 
 def test_name_match_only_for_asset_only_options():
     asset_only = {"name": "Village grass textures", "plugins": [], "detects": []}
-    [item] = find_missed_patches([grass_patches_event(village_option=asset_only)],
-                                 load_order(mods=("Village",)))["missed"]
+    result = find_missed_patches([grass_patches_event(village_option=asset_only)], load_order(mods=("Village",)))
+    assert not result["missed"]
+    [item] = result["suggestions"]
     assert (item["kind"], item["needs"]) == ("name", ["Village"])
 
     # A plugin option whose masters are all base game is not a patch for Village,
@@ -175,9 +176,10 @@ def test_a_name_guess_is_not_made_in_a_group_that_leaves_mods_out():
 
     event = grass_patches_event(village_option={"name": "Village", "plugins": [], "detects": []})
     event["steps"][0]["groups"][0]["name"] = "Exclude: Menus & Frameworks (check to leave unmanaged)"
-    assert find_missed_patches([event], load_order(mods=("Village",)))["missed"] == []
+    result = find_missed_patches([event], load_order(mods=("Village",)))
+    assert not result["missed"] and not result["suggestions"]
     event["steps"][0]["groups"][0]["name"] = "Select the Mods You Use"
-    assert [i["label"] for i in find_missed_patches([event], load_order(mods=("Village",)))["missed"]] == ["Village"]
+    assert [i["label"] for i in find_missed_patches([event], load_order(mods=("Village",)))["suggestions"]] == ["Village"]
 
 
 def test_a_name_guess_is_not_made_for_an_option_the_installer_did_not_offer():
@@ -376,7 +378,7 @@ def test_reviewed_options_are_not_repeated():
 
 def test_events_logged_before_evidence_are_counted(installation_event):
     result = find_missed_patches([installation_event], load_order("Village.esp"))
-    assert result == {"missed": [], "events_without_evidence": 1}
+    assert result["events_without_evidence"] == 1 and not result["missed"] and not result["suggestions"]
 
 
 def test_other_instances_are_ignored():
@@ -451,8 +453,9 @@ def test_an_open_reminder_keeps_its_patch_listed_and_marked():
 def test_plugin_option_whose_masters_were_not_read_falls_back_to_its_name():
     # The installer skips reading masters for very large archives.
     unread = {"name": "Village patch", "plugins": ["GP - Village.esp"], "detects": []}
-    [item] = find_missed_patches([grass_patches_event(village_option=unread)],
-                                 load_order("Village.esp"))["missed"]
+    result = find_missed_patches([grass_patches_event(village_option=unread)], load_order("Village.esp"))
+    assert not result["missed"]
+    [item] = result["suggestions"]
     assert item["kind"] == "name" and item["needs"] == ["Village.esp"]
 
 

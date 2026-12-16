@@ -792,6 +792,11 @@
   {"source": "…and {n:,} more files. Search for one to find it.", "translation": {"other": "…另有 {n:,} 个文件。可通过搜索查找。"}},
   {"source": "…and {n:,} more only in {side}", "context": "files", "translation": {"other": "…另有 {n:,} 个文件仅 {side} 有"}},
   {"source": "…and {n} more.", "context": "problems", "translation": {"other": "…另有 {n} 项。"}},
-  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"other": "−{n} 项已取消选择"}}
+  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"other": "−{n} 项已取消选择"}},
+  {"source": "Uncertain matches", "translation": "不确定的匹配项"},
+  {"source": "These options may not apply to you. They don’t count as missed patches or trigger alerts.", "translation": "这些选项可能不适用于你。它们不会计入漏装的补丁数量，也不会触发通知。"},
+  {"source": "Several patches here require {mods}. That alone doesn’t tell us if you need this one.", "translation": "这里有多个补丁都需要 {mods}。仅凭这一点无法判断你是否需要这个补丁。"},
+  {"source": "Several alternatives match {mods}. Check which one you use, if any.", "translation": "有多个选项与 {mods} 匹配。请确认你使用的是哪一个，也可能都没用。"},
+  {"source": "This matches a recorded choice for {mods}. A file from that choice is still installed.", "translation": "此选项与你安装 {mods} 时记录的选择相符。该选择安装的文件中至少有一个仍在。"}
  ]
 }

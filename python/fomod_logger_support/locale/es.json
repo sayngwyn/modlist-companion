@@ -792,6 +792,11 @@
   {"source": "…and {n:,} more files. Search for one to find it.", "translation": {"one": "…y {n:,} archivo más. Busca uno para encontrarlo.", "other": "…y {n:,} archivos más. Busca uno para encontrarlo."}},
   {"source": "…and {n:,} more only in {side}", "context": "files", "translation": {"one": "…y {n:,} más solo en {side}", "other": "…y {n:,} más solo en {side}"}},
   {"source": "…and {n} more.", "context": "problems", "translation": {"one": "…y {n} más.", "other": "…y {n} más."}},
-  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"one": "−{n} desmarcada", "other": "−{n} desmarcadas"}}
+  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"one": "−{n} desmarcada", "other": "−{n} desmarcadas"}},
+  {"source": "Uncertain matches", "translation": "Coincidencias dudosas"},
+  {"source": "These options may not apply to you. They don’t count as missed patches or trigger alerts.", "translation": "Puede que estas opciones no sean para ti. No cuentan como parches omitidos ni generan avisos."},
+  {"source": "Several patches here require {mods}. That alone doesn’t tell us if you need this one.", "translation": "Varios parches de esta lista requieren {mods}. Eso no basta para saber si necesitas este en concreto."},
+  {"source": "Several alternatives match {mods}. Check which one you use, if any.", "translation": "Varias opciones coinciden con {mods}. Comprueba si usas alguna y cuál."},
+  {"source": "This matches a recorded choice for {mods}. A file from that choice is still installed.", "translation": "Esta opción coincide con una elección registrada al instalar {mods}. Al menos uno de sus archivos sigue instalado."}
  ]
 }

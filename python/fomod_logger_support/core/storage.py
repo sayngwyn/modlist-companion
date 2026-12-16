@@ -337,6 +337,11 @@ def validate_event(event: Any) -> dict[str, Any]:
     source = _object(root["source"], "source", ("archive", "reinstallation"))
     _text(source["archive"], "source.archive")
     _flag(source["reinstallation"], "source.reinstallation")
+    if "plus_explicit_ids" in source:
+        ids = _array(source["plus_explicit_ids"], "source.plus_explicit_ids")
+        if len(ids) > 256 or any(not isinstance(key, str) or not re.fullmatch(
+                r"step:[0-9]+/group:[0-9]+/option:[0-9]+", key) for key in ids):
+            raise EventValidationError("Invalid explicit Plus option IDs")
     if "saved_plus_record" in source:
         from ..plus.record import parse_record, RecordError
         try:

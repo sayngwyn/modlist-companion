@@ -769,6 +769,7 @@ class RebuildResult:
     event: dict[str, Any]
     warnings: list[str]
     notes: list[str]
+    explicit_plus_ids: tuple[str, ...] = ()
 
 
 def _utc_now() -> str:
@@ -1018,7 +1019,13 @@ def rebuild_event(config: ModuleConfig, selection: Selection, tree: ArchiveTree,
     event["source"]["reconstruction_notes"] = notes[:MAX_NOTES]
 
     validate_event(event)
-    return RebuildResult(event, warnings, notes)
+    # Only the actual install job may retain these. A reconstruction can also
+    # select forced options that were never present in the saved metadata.
+    explicit_ids = ()
+    if (selection.kind == "plus" and not config.truncated and not resolved.warnings
+            and not shrunk and len(resolved.picks) <= 256 and _record_size(event) < MAX_EVENT_BYTES - 32768):
+        explicit_ids = tuple(f"step:{s}/group:{g}/option:{o}" for s, g, o in sorted(resolved.picks))
+    return RebuildResult(event, warnings, notes, explicit_ids)
 
 
 # ------------------------------------------------------------- straight from an archive

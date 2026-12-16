@@ -629,6 +629,8 @@ def content(env: Env, window, scenario: scenarios.Scenario) -> list[Finding]:
     for state, number in (expect.get("states") or {}).items():
         if counts.get(state, 0) != number:
             fail("missed patches", f"expected {number} cards in state '{state}', found {counts.get(state, 0)}")
+    if "suggestions" in expect and len(snapshot.suggestions) != expect["suggestions"]:
+        fail("uncertain matches", f"expected {expect['suggestions']} suggestions, found {len(snapshot.suggestions)}")
     if "states" in expect:
         extra = set(counts) - set(expect["states"])
         if extra:

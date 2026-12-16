@@ -42,8 +42,8 @@ _PROFILE_FILES = ("plugins.txt", "loadorder.txt", "modlist.txt")
 _PROFILE_DEBOUNCE_MS = 100
 _WINDOW_ERROR_SECONDS = 600
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
-_PUBLIC_SEMVER = "1.3.0"
-_MO2_VERSION = "1.3.0"
+_PUBLIC_SEMVER = "1.3.1"
+_MO2_VERSION = "1.3.1"
 # MO2 creates a mod's folder after the installer starts; allow for clock rounding.
 _CREATED_SLACK_SECONDS = 120
 # A new-patch check waits for MO2 to list the new mod and its plugins; it gives up after this.
@@ -172,6 +172,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         # finish loading.
         self._history = HistoryTracker(self._history_database, self._history_instance, self._profile_name)
         self._history_versions: dict[str, tuple[str, str] | None] = {}
+        self._component_roots: dict[str, str] = {}
         self._history_move_timer = None
         self._history_started_before = False
 
@@ -317,6 +318,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         self._history_started_before = True
         self._forget_refresh()
         self._history_versions = {}
+        self._component_roots = {}
         self._install_checks, self._enable_watch = {}, {}
         self._has_alerts = self._alerts_dirty = True
         try:
@@ -453,6 +455,10 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
                 "active_plugins": active,
                 "base_plugins": base,
                 "mods": mods,
+                # Record origins only for enabled providers. No mobase calls in the checker.
+                "plugin_origins": {n: origins[n] for n in active if origins[n].casefold() in mod_plugins},
+                "mod_roots": {name: self._component_roots[name] for name in mods
+                              if name in self._component_roots} if history_state is not None else {},
                 # Installed but switched off: unchecked in the plugin list, or
                 # inside a disabled mod (MO2 doesn't list those plugins at all).
                 "unchecked_plugins": [n for n in names if n not in active_names],
@@ -519,12 +525,25 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         present = set(mods)
         for gone in [name for name in cache if name not in present]:
             del cache[gone]
+            self._component_roots.pop(gone, None)
         for name in mods:
             if name in cache:
                 continue
             mod = None if name.casefold().endswith("_separator") else mod_list.getMod(name)
             cache[name] = self._version_facts(mod) if mod is not None and self._is_real_mod(mod) else None
+            if cache[name] is not None:
+                self._remember_root(name, mod)
         return {name: value for name, value in cache.items() if value is not None}
+
+    def _remember_root(self, name: str, mod) -> None:
+        # Reuse the version lookup. Do not enumerate mod files at refresh time.
+        self._component_roots.pop(name, None)
+        try:
+            root = str(mod.absolutePath() or "")
+        except Exception:
+            return
+        if root and Path(root).is_absolute():
+            self._component_roots[name] = root
 
     @staticmethod
     def _version_facts(mod) -> tuple[str, str]:
@@ -990,6 +1009,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         try:
             name = str(mod.name())
             self._history_versions[name] = self._version_facts(mod)
+            self._remember_root(name, mod)
             if self._just_refreshed is not None:
                 self._install_states = (*self._just_refreshed, name)
                 self._just_refreshed = None
@@ -1272,6 +1292,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
                 self._known_mods.pop(key, None)
             self._mod_forgotten(instance_id, key)
             self._history_versions.pop(str(mod_name), None)
+            self._component_roots.pop(str(mod_name), None)
             self._state_error = ""
             self._notify_viewer()
             self._alerts_changed()

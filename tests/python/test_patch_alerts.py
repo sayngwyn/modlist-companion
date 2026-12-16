@@ -133,11 +133,10 @@ def test_a_name_only_event_never_errors():
     bare = deepcopy(legacy)
     bare["steps"] = []
     assert alerts_for(bare, after, "Village", ["Village.esp"]) == []
-    # A patch found only by its label (no plugin of its own) is made for the mod the label names.
+    # A label by itself is too weak for an alert.
     named = grass_patches(only={"name": "Village Overhaul patch", "plugins": []})
     named_order = order(mods=("Village Overhaul",))
-    [item] = alerts_for(named, named_order, "Village Overhaul", [])
-    assert item["kind"] == "name" and item["needs"] == ["Village Overhaul"]
+    assert alerts_for(named, named_order, "Village Overhaul", []) == []
     assert alerts_for(named, named_order, "Something Else", []) == []
 
 

@@ -568,10 +568,10 @@ def test_final_public_and_mo2_version_identities() -> None:
     header = (ROOT / "src" / "fomodloggerversion.h").read_text(encoding="utf-8")
     installer = (ROOT / "src" / "installerfomod.cpp").read_text(encoding="utf-8")
 
-    # The Python plugin is 1.3.0; the native installer is the unchanged 1.0.0 build
+    # The Python plugin is 1.3.1; the native installer is the unchanged 1.0.0 build
     # (release_identity.json native_version), so the header below stays at 1.0.0.
-    assert '_PUBLIC_SEMVER = "1.3.0"' in plugin
-    assert '_MO2_VERSION = "1.3.0"' in plugin
+    assert '_PUBLIC_SEMVER = "1.3.1"' in plugin
+    assert '_MO2_VERSION = "1.3.1"' in plugin
     assert (
         "mobase.VersionInfo(_MO2_VERSION, mobase.VersionScheme.REGULAR)" in plugin
     )
@@ -1533,7 +1533,7 @@ def test_an_update_that_adds_a_plugin_only_counts_patches_for_that_plugin(tmp_pa
     assert "Extras patch: patch for Village;" in text and "Village patch" not in text
 
 
-def test_a_patch_found_only_by_name_is_announced_once_the_new_mod_is_switched_on(tmp_path, monkeypatch):
+def test_a_patch_found_only_by_name_stays_quiet_when_the_new_mod_is_switched_on(tmp_path, monkeypatch):
     from test_patch_alerts import grass_patches
 
     named = grass_patches(only={"name": "Village Overhaul patch", "plugins": []})
@@ -1547,9 +1547,7 @@ def test_a_patch_found_only_by_name_is_announced_once_the_new_mod_is_switched_on
     assert plugin.activeProblems() == []
     on = (_snapshot("Bridges.esp", mods=("Bridges", "Village Overhaul")), _base()[1])
     _look(plugin, on, off[0])
-    assert plugin.activeProblems() == [100]
-    assert plugin.shortDescription(100) == "New patches available for Village Overhaul"
-    assert "Village Overhaul patch: patch for Village Overhaul;" in plugin.fullDescription(100)
+    assert plugin.activeProblems() == []
     assert plugin._enable_watch == {}
 
 

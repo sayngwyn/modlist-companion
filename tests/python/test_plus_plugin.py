@@ -283,6 +283,8 @@ def test_a_record_and_its_archive_make_the_full_event(tmp_path):
     assert event["mod"] == {"name": "LiveTest Grass", "version": "2.1.0", "nexus_id": 77}
     assert event["completed_at"] == "2026-10-21T12:00:00.000Z"
     assert _options(event)["Tall"] is True and _options(event)["Village patch"] is False
+    assert event["source"]["plus_explicit_ids"] == [
+        o["id"] for s in event["steps"] for g in s["groups"] for o in g["options"] if o["name"] in ("Tall", "Windy")]
     patch = next(o for s in event["steps"] for g in s["groups"] for o in g["options"] if o["name"] == "Village patch")
     assert patch["plugins"] == ["LT_Grass_Village.esp"] and patch["masters"] == ["LT_Village.esp"]   # what makes a missed patch
     assert any("plugins MO2 lists now" in note for note in event["source"]["reconstruction_notes"])

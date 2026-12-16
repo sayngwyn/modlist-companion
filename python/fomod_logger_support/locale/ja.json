@@ -792,6 +792,11 @@
   {"source": "…and {n:,} more files. Search for one to find it.", "translation": {"other": "…他{n:,}件のファイル。検索すると見つかります。"}},
   {"source": "…and {n:,} more only in {side}", "context": "files", "translation": {"other": "…他{n:,}件は{side}のみ"}},
   {"source": "…and {n} more.", "context": "problems", "translation": {"other": "…他{n}件。"}},
-  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"other": "−{n}件の選択解除"}}
+  {"source": "−{n} unpicked", "context": "options unpicked", "translation": {"other": "−{n}件の選択解除"}},
+  {"source": "Uncertain matches", "translation": "一致する可能性のある項目"},
+  {"source": "These options may not apply to you. They don’t count as missed patches or trigger alerts.", "translation": "これらのオプションは必要ない場合があります。見落としたパッチの数には含まれず、通知も表示されません。"},
+  {"source": "Several patches here require {mods}. That alone doesn’t tell us if you need this one.", "translation": "ここには {mods} を必要とするパッチが複数あります。それだけでは、このパッチが必要かどうかは判断できません。"},
+  {"source": "Several alternatives match {mods}. Check which one you use, if any.", "translation": "{mods} に一致する候補が複数あります。使っているものがあれば、どれかを確認してください。"},
+  {"source": "This matches a recorded choice for {mods}. A file from that choice is still installed.", "translation": "{mods} のインストール時に記録された選択内容と一致します。そのとき選んだファイルが少なくとも 1 つ残っています。"}
  ]
 }

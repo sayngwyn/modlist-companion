@@ -535,14 +535,14 @@ def _typical_world(seed: int, *, full: bool) -> World:
 
 
 # Expected card counts for the typical list (worked out by hand from the data above).
-_TYPICAL_STATES = {"missing": 4, "missing-masters": 2, "picked-disabled": 2, "patch-disabled": 1, "needs-disabled": 2}
+_TYPICAL_STATES = {"missing": 3, "missing-masters": 2, "picked-disabled": 2, "patch-disabled": 1, "needs-disabled": 2}
 
 
 def typical() -> Scenario:
     w = _typical_world(11, full=False)
     return w.finish(
         "typical", "A normal list: 25 logged mods with a few cards of every state.",
-        expect={"states": dict(_TYPICAL_STATES), "reviews": 2, "mods": 25, "problems": 0})
+        expect={"suggestions": 1, "states": dict(_TYPICAL_STATES), "reviews": 2, "mods": 25, "problems": 0})
 
 
 def typical_search() -> Scenario:
@@ -551,7 +551,7 @@ def typical_search() -> Scenario:
     scenario.description = "The typical list with the search box set to 'patch': matches highlighted, installs opened."
     scenario.query = "patch"
     scenario.expand = 6
-    scenario.expect = {"states": dict(_TYPICAL_STATES), "query": "patch"}
+    scenario.expect = {"suggestions": 1, "states": dict(_TYPICAL_STATES), "query": "patch"}
     return scenario
 
 
@@ -590,7 +590,7 @@ def every_state() -> Scenario:
     scenario = w.finish(
         "every_state", "Every card state and section together: reminders, cross-patches, a removed mod, a reinstall, "
         "a greyed-out patch, an automatic patch, a four-master card, two bad files and a second MO2 instance.",
-        expect={"states": {"missing": 6, "missing-masters": 2, "picked-disabled": 2, "patch-disabled": 1, "needs-disabled": 2},
+        expect={"suggestions": 1, "states": {"missing": 5, "missing-masters": 2, "picked-disabled": 2, "patch-disabled": 1, "needs-disabled": 2},
                 "reviews": 3, "problems": 2, "four_masters": True, "changes": 3, "changes_seen": 0})
     return scenario
 
@@ -607,7 +607,7 @@ def _filtered(name: str, status: str, description: str, mods: int) -> Scenario:
 
 def filter_missed() -> Scenario:
     return _filtered("filter_missed", "missed", "The every_state list with 'possible missed patches' selected: "
-                     "only the mods with a missed patch, the chip filled.", 6)
+                     "only the mods with a missed patch, the chip filled.", 5)
 
 
 def filter_masters() -> Scenario:
@@ -708,7 +708,7 @@ def changed_installers() -> Scenario:
         "changed_installers", "Mods updated with a changed installer: new patches (picked, skipped, for a "
         "switched-off mod), a renamed option, dropped options, a new page, one settled card; and two mods "
         "reinstalled with different picks only (marks in the list, no card).",
-        expect={"states": {"missing": 6, "needs-disabled": 2, "picked-disabled": 1},
+        expect={"suggestions": 1, "states": {"missing": 5, "needs-disabled": 2, "picked-disabled": 1},
                 "changes": 6, "changes_seen": 1, "reviews": 0,
                 "picks_only": {"Whiterun Lanterns": "+1 picked", "Whiterun Banners": "+1 picked, −1 unpicked"}})
 
@@ -831,7 +831,7 @@ def file_search() -> Scenario:
     scenario.query = "Textures/MajesticMountains/peak_n.dds"
     scenario.expand = 1
     scenario.open_files = 2
-    scenario.expect = {"states": dict(_TYPICAL_STATES), "reviews": 2, "problems": 0, "file_hits": 6, "query": scenario.query}
+    scenario.expect = {"suggestions": 1, "states": dict(_TYPICAL_STATES), "reviews": 2, "problems": 0, "file_hits": 6, "query": scenario.query}
     return scenario
 
 
@@ -1025,7 +1025,7 @@ def plain_mods() -> Scenario:
     return w.finish(
         "plain_mods", "The typical list plus ten mods that were not installed through an installer: a quiet row each, one "
         "plugin that can't load, an update and a long list cut short.",
-        expect={"states": dict(_PLAIN_STATES), "mods": 35, "plain": 10, "reviews": 3, "problems": 0})
+        expect={"suggestions": 1, "states": dict(_PLAIN_STATES), "mods": 35, "plain": 10, "reviews": 3, "problems": 0})
 
 
 def plain_search() -> Scenario:
@@ -1034,7 +1034,7 @@ def plain_search() -> Scenario:
     scenario.description = "The list with a file searched for: the plain mod that has it is opened, its Files row too."
     scenario.query = "interface/skyui/interface_004.swf"
     scenario.expand = 3
-    scenario.expect = {"states": dict(_PLAIN_STATES), "plain_hits": 1}
+    scenario.expect = {"suggestions": 1, "states": dict(_PLAIN_STATES), "plain_hits": 1}
     return scenario
 
 

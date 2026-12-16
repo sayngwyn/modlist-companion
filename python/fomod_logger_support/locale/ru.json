@@ -793,6 +793,11 @@
   {"source": "Check this mod’s requirements and MO2’s warnings before changing anything. Other plugins or saves may depend on it. Then choose Scan again.", "translation": "Прежде чем что-то менять, проверьте требования этого мода и предупреждения MO2. От него могут зависеть другие плагины или сохранения. Затем нажмите «Проверить снова»."},
   {"source": "Modlist Companion could not read this file. It may be damaged or cut short, or this review may not support its format.", "translation": "Modlist Companion не смог прочитать этот файл. Он может быть повреждён или обрезан, либо этот обзор не поддерживает его формат."},
   {"source": "Check the file, this mod’s requirements and MO2’s warnings before changing anything. Other plugins or saves may depend on it. Then choose Scan again.", "translation": "Прежде чем что-то менять, проверьте сам файл, требования этого мода и предупреждения MO2. От него могут зависеть другие плагины или сохранения. Затем нажмите «Проверить снова»."},
-  {"source": "The scan stopped unexpectedly.", "translation": "Проверка неожиданно остановилась."}
+  {"source": "The scan stopped unexpectedly.", "translation": "Проверка неожиданно остановилась."},
+  {"source": "Uncertain matches", "translation": "Возможные совпадения"},
+  {"source": "These options may not apply to you. They don’t count as missed patches or trigger alerts.", "translation": "Эти варианты могут вам не подойти. Они не учитываются в числе пропущенных патчей и не вызывают уведомлений."},
+  {"source": "Several patches here require {mods}. That alone doesn’t tell us if you need this one.", "translation": "Для нескольких патчей здесь требуется {mods}. По одному этому признаку нельзя определить, нужен ли вам именно этот патч."},
+  {"source": "Several alternatives match {mods}. Check which one you use, if any.", "translation": "Для {mods} есть несколько вариантов. Проверьте, используете ли вы какой-либо из них и какой именно."},
+  {"source": "This matches a recorded choice for {mods}. A file from that choice is still installed.", "translation": "Этот вариант соответствует записанному выбору при установке {mods}. Файл, установленный при этом выборе, всё ещё на месте."}
  ]
 }
