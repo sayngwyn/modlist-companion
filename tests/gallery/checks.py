@@ -217,6 +217,20 @@ def _background(counts: Counter) -> tuple[int, int, int]:
     return _as_rgb(counts.most_common(1)[0][0])
 
 
+def _label_background(counts: Counter, ink: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Dense CJK glyphs can outnumber any single shade of a gradient. If the modal pixel
+    is the ink, sample the median pixel by luminance. Solid invisible text still fails."""
+    common = _background(counts)
+    if common != ink:
+        return common
+    remaining = sum(counts.values()) // 2
+    for value in sorted(counts, key=lambda v: luminance(_as_rgb(v))):
+        remaining -= counts[value]
+        if remaining < 0:
+            return _as_rgb(value)
+    return common
+
+
 def _farthest(counts: Counter, background: tuple[int, int, int]) -> tuple[int, int, int]:
     """The colour furthest from the background: the text's own colour, as rendered."""
 
@@ -296,6 +310,7 @@ def contrast(env: Env, window, *, scroll_tree: bool = True) -> list[Finding]:
         background = _background(counts)
         if isinstance(widget, env.W.QLabel):
             text = _rgb(widget.palette().color(P.ColorRole.WindowText))  # the stylesheet's colour
+            background = _label_background(counts, text)
         else:
             text = _farthest(counts, background)  # buttons change colour with their state
         ratio = contrast_ratio(text, background)
@@ -378,13 +393,14 @@ def cutoff(env: Env, window) -> list[Finding]:
         metrics = widget.fontMetrics()
         if isinstance(widget, env.W.QLabel):
             if widget.wordWrap():
-                # A line can break at a space, or at a zero-width space the window puts inside very long names.
-                words = [part for line in text.split("\n") for part in re.split(r"[\s​]+", line) if part]
-                longest = max(words, key=lambda word: metrics.horizontalAdvance(word), default="")
-                advance = metrics.horizontalAdvance(longest)
-                if advance > widget.width():
+                # Qt also breaks lines within CJK text. Measure with the same Unicode wrapping
+                # rules as QLabel instead of treating every run without spaces as a single word.
+                width = widget.contentsRect().width() - 2 * widget.margin()
+                bounds = metrics.boundingRect(env.Qt.QRect(0, 0, width, 100000),
+                                              env.Qt.Qt.TextFlag.TextWordWrap.value, text)
+                if bounds.width() > width + 1:
                     found.append(Finding("cutoff", "FAIL", _describe(widget),
-                                         f"one unbreakable word '{longest[:40]}' is {advance}px wide but the label is {widget.width()}px"))
+                                         f"wrapped line is {bounds.width()}px wide but has only {width}px"))
                 needed = widget.heightForWidth(widget.width())
                 if needed > widget.height():
                     found.append(Finding("cutoff", "FAIL", _describe(widget),

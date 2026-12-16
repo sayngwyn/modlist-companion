@@ -4,6 +4,9 @@
 
 # Modlist Companion
 
+**English · Español · Português (Brasil) · Deutsch · Italiano**<br>
+**Русский · 日本語 · 한국어 · 简体中文 · 繁體中文**
+
 The ultimate companion for a happy modlist. Check for patches you may have skipped, see which plugins change the same settings, and reopen the installer in MO2.
 
 ## Coming from FOMOD Logger
@@ -38,7 +41,7 @@ In **My choices…**, choose an archive and select **Load options** to browse it
 - **Reinstall from a record.** Choose Reinstall on a current mod or a missed patch to open its saved download in MO2. You choose the installer options and, when MO2 offers it, whether to merge or replace. Keep your download archive for this to work.
 - **File lookup and comparison.** **More > Which option installed...?** can help identify an installer option associated with a file or plugin. **More > Compare choices...** compares installs, copies of a mod or two MO2 instances. Profile notes show where each mod is enabled.
 - **Exports you can keep.** Save an install guide as Markdown or HTML, a choices file, or recorded installs and reminders as JSON. The List history page separately exports list changes as Markdown or plain text.
-- **Languages.** Companion follows **MO2 Settings > General > Language**. Choose English, Russian, Simplified Chinese or Traditional Chinese and restart MO2. Both Chinese translations are new and have not yet had native-speaker review. If MO2 has no language set or its settings file is missing, Companion checks your system language. An unreadable settings file or an unsupported language gives English. Logs, exports and the standard edition’s native installer stay in English. Mod names and installer options keep their original wording.
+- **Languages.** Both editions include English, Russian, Simplified Chinese, Traditional Chinese, Spanish, Brazilian Portuguese, German, Italian, Japanese and Korean. Choose your language in MO2 Settings > General > Language, then restart MO2. The six new translations and both Chinese translations are awaiting native-speaker review. If MO2 has no language set or its settings file is missing, Companion checks your system language. An unreadable settings file or an unsupported language gives English. Logs, exports and the standard edition’s native installer stay in English. Mod names and installer options keep their original wording.
 
 The conflict review is a guide to selected records and fields, not a complete conflict check. A shared record or cell does not necessarily mean there is a problem, and matching values do not prove a load order is safe. If an active plugin cannot be checked, select it to see why. You can still compare the readable plugins, but the incomplete results cannot tell you which plugin wins. Check the file and MO2 warnings, then choose **Scan again**. Review the details before changing your load order or removing a mod. Installer links can be reconstructed or possible matches, and an archive name does not prove its contents are unchanged.
 
@@ -55,13 +58,13 @@ Install **one edition**, never both.
 
 | Your FOMOD installer | Companion edition |
 |---|---|
-| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.2.0.zip` |
-| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.2.0.zip` |
+| MO2's standard installer | **Modlist Companion** — `modlist-companion-1.3.0.zip` |
+| FOMOD Plus | **Modlist Companion (for FOMOD Plus)** — `modlist-companion-plus-1.3.0.zip` |
 
 1. Close MO2 and back up any existing Companion data.
 2. Upgrading from **FOMOD Logger 1.x**? Follow [Coming from FOMOD Logger](#coming-from-fomod-logger) above first.
 3. Switching from Companion's Plus edition? Remove `plugins/fomod_logger_plus.py`, `fomod_logger_plus_docs/` and `fomod_logger_plus-manifest.json` first. Both editions share `plugins/fomod_logger_support/`; the package you extract supplies that folder.
-4. Extract `modlist-companion-1.2.0.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** MO2's stock `installer_fomod.dll` is left alone.
+4. Extract `modlist-companion-1.3.0.zip` into the MO2 folder containing `ModOrganizer.exe`, merging `plugins/`. **Do not install it as a mod.** MO2's stock `installer_fomod.dll` is left alone.
 5. Start MO2. **FOMOD Logger** and **FOMOD Logger Native Installer** should load without a problem notice. Open **Modlist Companion** from the tools menu and install a FOMOD mod as usual.
 
 The plugin keeps its internal FOMOD Logger names for compatibility. Its data is in `<MO2 plugin data folder>/fomod_logger/`; the Plus edition uses a separate folder.
@@ -137,7 +140,7 @@ Like the look of this window? Get [Sayngwyn Theme for Mod Organizer 2](https://w
 
 Source code: [GitHub](https://github.com/sayngwyn/modlist-companion).
 
-Made with AI. Under my direction, Claude and OpenAI Codex wrote most of the code and helped with the interface, tests, documentation, Russian and Chinese translations and screenshot layouts.
+Made with AI. Under my direction, Claude and OpenAI Codex wrote most of the code and helped with the interface, tests, documentation, translations and screenshot layouts.
 
 ## License
 

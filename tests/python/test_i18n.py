@@ -165,7 +165,7 @@ def test_the_russian_file_is_well_formed_and_every_entry_is_in_the_catalog():
 def test_language_codes():
     for code in ("ru", "ru_RU", "ru-RU", "RU", " ru "):
         assert i18n.normalize(code) == "ru"
-    for code in ("", "en", "en_US", "de", "uk", "ja", None, 3, "rus"):
+    for code in ("", "en", "en_US", "fr", "uk", "nl", None, 3, "rus"):
         assert i18n.normalize(code) == "en"
 
 
@@ -177,7 +177,7 @@ def test_russian_lookups_and_fallbacks():
     assert i18n.tr("{names} and {last}") == "{names} and {last}"     # the context is part of the key
     assert i18n.tr("No such text at all") == "No such text at all"
     assert i18n.tr("") == ""
-    assert i18n.set_language("de") == "en"
+    assert i18n.set_language("fr") == "en"
     assert i18n.tr(error) == error
 
 

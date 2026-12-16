@@ -41,7 +41,7 @@ INVALID = [
     'cn', 'tw', 'z', 'x-zh', 'zh-cmn-Hans',
 ]
 RUSSIAN = ['ru', 'ru_RU', 'ru-RU', 'RU', ' ru ', 'ru_RU.UTF-8', 'ru.UTF-8', 'ru@modifier', 'Ru-Latn']
-ENGLISH = ['en', 'EN', 'en_US', 'en-GB', 'en_US.UTF-8', 'de', 'uk', 'ja', 'rus', 'ukr', 'fr_FR']
+ENGLISH = ['en', 'EN', 'en_US', 'en-GB', 'en_US.UTF-8', 'nl', 'uk', 'fr', 'rus', 'ukr', 'fr_FR']
 NOT_TEXT: list[Any] = [None, 3, 1.5, b'zh-CN', ['zh'], object()]
 
 
@@ -73,7 +73,7 @@ def _ini(folder: Path, text: str) -> None:
 # ---------- language codes ----------
 
 def test_supported_codes():
-    assert i18n.SUPPORTED == ('en', 'ru', 'zh_CN', 'zh_TW')
+    assert i18n.SUPPORTED == ('en', 'ru', 'zh_CN', 'zh_TW', 'es', 'pt_BR', 'de', 'ja', 'ko', 'it')
 
 
 @pytest.mark.parametrize('code', SIMPLIFIED)
@@ -126,7 +126,7 @@ def test_every_supported_code_maps_to_itself(code):
 
 
 @pytest.mark.parametrize('code, expected', [
-    ('zh-Hant', 'zh_TW'), ('zh_CN.UTF-8', 'zh_CN'), ('zh-Latn', 'en'), ('ru-RU', 'ru'), ('de', 'en'), (None, 'en'),
+    ('zh-Hant', 'zh_TW'), ('zh_CN.UTF-8', 'zh_CN'), ('zh-Latn', 'en'), ('ru-RU', 'ru'), ('de', 'de'), (None, 'en'),
     ('zh_TW', 'zh_TW')])
 def test_set_language_returns_the_normalized_code(code, expected):
     assert i18n.set_language(code) == expected
@@ -356,7 +356,7 @@ def test_dates_follow_the_language_in_use():
 
 @pytest.mark.parametrize('setting, expected', [
     ('zh_CN', 'zh_CN'), ('zh-TW', 'zh_TW'), ('zh-Hans', 'zh_CN'), ('zh-Hant-TW', 'zh_TW'), ('zh', 'zh_CN'),
-    ('zh_HK', 'zh_TW'), ('zh-Latn', 'en'), ('zh-', 'en'), ('ru', 'ru'), ('ru_RU', 'ru'), ('en', 'en'), ('de', 'en')])
+    ('zh_HK', 'zh_TW'), ('zh-Latn', 'en'), ('zh-', 'en'), ('ru', 'ru'), ('ru_RU', 'ru'), ('en', 'en'), ('de', 'de')])
 def test_the_mo2_setting_picks_the_language(tmp_path, setting, expected):
     _ini(tmp_path, f'[General]\nlanguage=de\n\n[Settings]\nlanguage={setting}\n')
     assert i18n.apply_mo2_language(tmp_path, ['ru-RU'], **ISOLATED) == expected
@@ -370,7 +370,7 @@ def test_a_quoted_chinese_setting_is_read(tmp_path):
 
 @pytest.mark.parametrize('system, expected', [
     (['zh-Hans-CN', 'en'], 'zh_CN'), (['zh-Hant-TW'], 'zh_TW'), (['zh-HK', 'ru'], 'zh_TW'), (['zh_CN'], 'zh_CN'),
-    (['zh-SG'], 'zh_CN'), (['zh-Latn'], 'en'), (['en-US', 'zh-CN'], 'en'), (['de', 'zh-CN'], 'en'),
+    (['zh-SG'], 'zh_CN'), (['zh-Latn'], 'en'), (['en-US', 'zh-CN'], 'en'), (['de', 'zh-CN'], 'de'),
     (['', 'zh-CN'], 'en'), ([], 'en'), (('zh-TW',), 'zh_TW')])
 def test_an_empty_setting_uses_the_first_system_language(tmp_path, system, expected):
     _ini(tmp_path, '[Settings]\nlanguage=\n')

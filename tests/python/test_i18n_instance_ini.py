@@ -104,7 +104,7 @@ def test_no_ini_anywhere_follows_the_system_language_like_mo2_with_no_setting(tm
     assert _apply(base, RUSSIAN_SYSTEM, app=app, name="Skyrim", roots=[local]) == "ru"
     assert _apply(base, ENGLISH_SYSTEM, app=app, name="Skyrim", roots=[local]) == "en"
     assert _apply(base, [], app=app, name="Skyrim", roots=[local]) == "en"
-    assert _apply(base, ["de-DE"], app=app, name="Skyrim", roots=[local]) == "en"
+    assert _apply(base, ["fr-FR"], app=app, name="Skyrim", roots=[local]) == "en"
     assert i18n.mo2_language_for_instance(base, None, app_dir=str(app), instance_reader=lambda: "Skyrim",
                                           local_roots=[str(local)]) == ""
     # The environment override still wins over everything.

@@ -37,7 +37,7 @@ def _ini_bytes(folder: Path, data: bytes) -> Path:
     (b"[Settings]\nLanguage=RU_ru\n", "ru"),
     (b"[settings]\r\nlanguage=\"ru\"\r\n", "ru"),
     (b"[Settings]\nlanguage=en\n", "en"),
-    (b"[Settings]\nlanguage=de\n", "en"),
+    (b"[Settings]\nlanguage=de\n", "de"),
     (b"[Settings]\nlanguage=rus\n", "en"),
 ])
 def test_the_language_value_decides_whatever_the_system_says(tmp_path, data, expected):
@@ -57,7 +57,7 @@ def test_an_empty_or_missing_language_follows_the_system_like_mo2_does(tmp_path,
     assert i18n.apply_mo2_language(folder, RUSSIAN_SYSTEM) == "ru"
     assert i18n.apply_mo2_language(folder, ["RU"]) == "ru"
     assert i18n.apply_mo2_language(folder, ENGLISH_SYSTEM) == "en"
-    assert i18n.apply_mo2_language(folder, ["de-DE"]) == "en"
+    assert i18n.apply_mo2_language(folder, ["fr-FR"]) == "en"
     assert i18n.apply_mo2_language(folder, []) == "en"
 
 

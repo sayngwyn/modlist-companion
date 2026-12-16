@@ -289,3 +289,31 @@ def test_huge_list_refreshes_quickly(env, library, capsys, name):
         print(f"\n[gallery] {name}: first refresh {first:.2f}s (limit 1.5), repeat refresh {repeat:.2f}s (limit 0.5)")
     assert first < 1.5, f"{name}: first refresh took {first:.2f}s"
     assert repeat < 0.5, f"{name}: repeat refresh took {repeat:.2f}s"
+
+
+def test_dense_glyphs_do_not_turn_a_gradient_into_the_text_colour():
+    ink = (172, 163, 162)
+    gradient = Counter({0xACA3A2: 3551, 0x1B1616: 2918, 0x1D1717: 1903})
+    assert checks.contrast_ratio(checks._label_background(gradient, ink), ink) > 4.5
+    uniform = Counter({0xACA3A2: 3551})
+    assert checks.contrast_ratio(checks._label_background(uniform, ink), ink) == 1
+
+
+def test_unicode_wrapping_distinguishes_real_overflow(env):
+    window = env.W.QWidget()
+    label = env.W.QLabel(window)
+    label.setWordWrap(True)
+    label.setFixedSize(130, 250)
+    window.resize(180, 280)
+    try:
+        label.setText("检查已安装的插件，或比较多个安装程序提供的选项。")
+        env.settle(window)
+        assert label in checks.text_widgets(env, window)
+        assert not checks.cutoff(env, window)
+        label.setFixedHeight(5)
+        assert any(f.severity == "FAIL" for f in checks.cutoff(env, window))
+        label.setFixedHeight(250)
+        label.setText("W" * 80)
+        assert any(f.severity == "FAIL" for f in checks.cutoff(env, window))
+    finally:
+        window.deleteLater()

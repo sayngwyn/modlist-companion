@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Both editions now include Spanish, Brazilian Portuguese, German, Italian, Japanese and Korean. Choose your language in MO2 Settings > General > Language, then restart MO2. No separate language pack is needed.
+- Mod names and installer choices keep the wording the mod author supplied. The standard edition’s native installer, logs and exports stay in English.
+- If a translation looks wrong or gets cut off, please share the language, a screenshot and the wording you expected.
+
 ## 1.2.0
 
 - Both editions now follow MO2’s Simplified Chinese and Traditional Chinese language settings. Restart MO2 after changing languages. The translations are new and have not yet had native-speaker review.

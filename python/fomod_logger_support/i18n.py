@@ -1,4 +1,4 @@
-"""The window's and MO2-facing text in the language MO2 is set to (English, Russian, Simplified or Traditional Chinese).
+"""The window's and MO2-facing text in the language MO2 is set to.
 
 Plain Python on purpose (json, os, pathlib, re, sys, typing only): no mobase, and Qt only inside the three small
 readers that ask MO2's own settings where its ini is (imported there, never at module level), so the tests and MO2's
@@ -8,15 +8,11 @@ or any error gives back the English source, so English users see exactly the tex
 - ``tr(source, context="")``: the translation of an English source string, or the source.
 - ``trf(source, context="", **values)``: the same, then ``str.format(**values)``; a translated template that fails to
   format falls back to the English one.
-- ``trn(count, one, other, context="", **values)``: the plural form for ``count`` (English one/other; Russian
-  one/few/many; Chinese: "other" only, also for 1), formatted with ``n=count`` and ``values``.
-- ``set_language(code)`` / ``language()``: one of "en", "ru", "zh_CN" (Simplified), "zh_TW" (Traditional). ``normalize``
-  maps any code (case, "-" or "_", a POSIX ".encoding" or "@modifier" tail ignored): "ru*" -> "ru"; "zh", "zh-Hans*",
-  "zh-CN/SG/MY" -> "zh_CN"; "zh-Hant*", "zh-TW/HK/MO" -> "zh_TW"; an explicit script beats the region; another region
-  is Simplified except AU BN GF PF HK ID MO PA PH SR TW TH GB US VN (Traditional); everything else (other languages,
-  an unsupported script, a malformed tag, not text) -> "en".
-- ``fmt_number`` and ``fmt_date``: thousands commas ("1,234") in every language but Russian (a space); ``fmt_date`` gives
-  Russian or Chinese date forms and None in English mode.
+- trn uses the catalog's integer count forms. Russian uses one/few/many, Chinese, Japanese and Korean use
+  other, the remaining translations use one/other. Brazilian Portuguese uses one for zero as well.
+- set_language and language use the canonical codes in SUPPORTED. normalize accepts MO2 and system UI codes.
+  A Chinese script takes precedence over its region. Bare Portuguese defaults to Brazilian Portuguese.
+- fmt_number and fmt_date localize display values only. English keeps the original date format.
 - ``N_(source)`` marks a literal in a table for the catalog; ``tr_known(value)`` translates such a value where shown.
 
 The key of a translation is the exact English source (templates keep their {placeholders}) plus an optional context
@@ -25,7 +21,7 @@ source and context as plain string literals so ``tests/python/i18n_catalog.py`` 
 (a lint test enforces it). Code values (installer words, SQL, stored notes, hashes) never go through here: see the
 translation-layer inventory.
 
-Translations live in ``locale/<code>.json`` (ru.json, zh_CN.json, zh_TW.json; a Chinese plural entry has the single
+Translations live in ``locale/<code>.json`` (a Chinese plural entry has the single
 form "other", also used for 1; zh_CN and zh_TW never fall back to each other)::
 
     {"language": "ru", "messages": [
@@ -43,8 +39,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 LOCALE_DIR = Path(__file__).resolve().parent / "locale"
-SUPPORTED = ("en", "ru", "zh_CN", "zh_TW")
+SUPPORTED = ("en", "ru", "zh_CN", "zh_TW", "es", "pt_BR", "de", "ja", "ko", "it")
 _CHINESE = ("zh_CN", "zh_TW")
+_SINGLE_FORM = (*_CHINESE, "ja", "ko")
+_SCRIPTS = {"es": "latn", "it": "latn", "de": "latn", "pt": "latn", "ja": "jpan", "ko": "kore"}
+_SEPARATORS = {"ru": "\u00a0", "es": "\u202f", "it": ".", "de": ".", "pt_BR": "."}
 # Regions of a Chinese tag without a script that read Traditional (everything else is Simplified).
 _TRADITIONAL_REGIONS = frozenset(
     {"AU", "BN", "GF", "PF", "HK", "ID", "MO", "PA", "PH", "SR", "TW", "TH", "GB", "US", "VN"})
@@ -55,14 +54,14 @@ OVERRIDE_VARIABLE = "MODLIST_COMPANION_LANGUAGE"
 
 _language = "en"
 # (context, source) -> a translation (text) or, for a plural entry, {"one": .., "few": .., "many": ..} (Russian) or
-# {"other": ..} (Chinese).
+# {"other": ..} (Chinese, Japanese, Korean) or {"one": .., "other": ..}.
 _catalog: dict[tuple[str, str], Any] = {}
 # A test hook: (source, context, form) -> text or None. Wins over the file when set.
 _hook: Callable[[str, str, str], str | None] | None = None
 
 
 def normalize(code: object) -> str:
-    """The supported code of ``code``: "en", "ru", "zh_CN" or "zh_TW" (see the module text); anything else, nonsense and
+    """Return the supported code. Anything else, nonsense and
     None included, is "en". Case, "-" or "_", and a POSIX ".encoding" or "@modifier" tail do not matter, and the result
     maps to itself (normalizing twice changes nothing)."""
 
@@ -90,12 +89,18 @@ def _language_of(tokens: list[str]) -> str:
     head, rest = tokens[0], tokens[1:]
     if head in ("en", "ru"):
         return head
-    if head != "zh":
+    if head != "zh" and head not in _SCRIPTS:
         return "en"
     script = rest.pop(0) if rest and _SCRIPT.fullmatch(rest[0]) else ""
     region = rest.pop(0) if rest and _REGION.fullmatch(rest[0]) else ""
     if rest:
         return "en"
+    if head in _SCRIPTS:
+        if script and script != _SCRIPTS[head]:
+            return "en"
+        if head == "pt":
+            return "pt_BR" if region in ("", "br") else "en"
+        return head
     if script:
         return {"hans": "zh_CN", "hant": "zh_TW"}.get(script, "en")
     return "zh_TW" if region.upper() in _TRADITIONAL_REGIONS else "zh_CN"
@@ -159,8 +164,8 @@ def _lookup(source: str, context: str, form: str) -> str | None:
         if isinstance(entry, str):
             return entry if not form else None
         if isinstance(entry, dict) and form:
-            if _language in _CHINESE:
-                value = entry.get("other")          # the only Chinese category
+            if _language in _SINGLE_FORM:
+                value = entry.get("other")
             else:
                 value = entry.get(form) or entry.get("many") or entry.get("other")
             return value if isinstance(value, str) else None
@@ -195,15 +200,15 @@ def tr(source: str, context: str = "") -> str:
 
 
 class _Number(int):
-    """An int that writes its {n:,} thousands separator the Russian way (a no-break space) in Russian mode."""
+    """Format grouped integers without changing process-wide locale settings."""
 
     def __format__(self, spec: str) -> str:
         text = int.__format__(int(self), spec)
-        return text.replace(",", " ") if "," in spec else text
+        return text.replace(",", _SEPARATORS.get(_language, ",")) if "," in spec else text
 
 
 def _values(values: dict[str, Any]) -> dict[str, Any]:
-    if _language != "ru":
+    if _language not in _SEPARATORS:
         return values
     return {key: _Number(value) if type(value) is int else value for key, value in values.items()}
 
@@ -221,9 +226,9 @@ def trf(source: str, context: str = "", /, **values: Any) -> str:
 
 def plural_form(count: int | float) -> str:
     """The plural category of ``count`` in the current language: "one"/"other" (English), "one"/"few"/"many" (Russian),
-    "other" only (Chinese, also for 1)."""
+    "other" only (Chinese, Japanese and Korean, also for 1)."""
 
-    if _language in _CHINESE:
+    if _language in _SINGLE_FORM:
         return "other"
 
     try:
@@ -238,7 +243,11 @@ def plural_form(count: int | float) -> str:
         if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
             return "few"
         return "many"
-    return "one" if n == 1 else "other"
+    if _language == "en":
+        return "one" if n == 1 else "other"
+    if _language == "pt_BR" and n == 0:
+        return "one"
+    return "one" if abs(count) == 1 else "other"
 
 
 def trn(count: int, one: str, other: str, context: str = "", /, **values: Any) -> str:
@@ -259,9 +268,8 @@ def trn(count: int, one: str, other: str, context: str = "", /, **values: Any) -
 def fmt_number(value: int) -> str:
     """``value`` with thousands separators: "1,234" in English, "1 234" (no-break space) in Russian."""
 
-    # Only Russian swaps the comma for a space; English and Chinese keep "1,234".
     text = f"{value:,}"
-    return text.replace(",", " ") if _language == "ru" else text
+    return text.replace(",", _SEPARATORS.get(_language, ","))
 
 
 _RU_MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
@@ -307,12 +315,62 @@ def _fmt_date_zh(moment: Any, style: str) -> str | None:
         return None
 
 
+_WEEKDAYS = {
+    "de": ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
+    "es": ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
+    "it": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
+    "pt_BR": ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"),
+    "ja": tuple(ch + "曜日" for ch in "月火水木金土日"),
+    "ko": tuple(ch + "요일" for ch in "월화수목금토일"),
+}
+
+
+def _fmt_local_date(moment: Any, style: str, code: str) -> str | None:
+    try:
+        if style in ("clock", "date_time"):
+            h, minute = moment.hour, moment.minute
+            if not (_whole(h, minute) and 0 <= h < 24 and 0 <= minute < 60):
+                return None
+            clock = f"{h:02d}:{minute:02d}"
+            if style == "clock":
+                return clock
+        else:
+            clock = ""
+        if style not in ("short", "date", "day", "date_time"):
+            return None
+        y, m, day = moment.year, moment.month, moment.day
+        if not (_whole(y, m, day) and 1 <= m <= 12 and 1 <= day <= 31):
+            return None
+        if code == "ja":
+            short = f"{m}月{day}日"
+            full = f"{y}年{short}"
+        elif code == "ko":
+            short = f"{m}월 {day}일"
+            full = f"{y}년 {short}"
+        elif code == "de":
+            short = f"{day:02d}.{m:02d}."
+            full = f"{short}{y:04d}"
+        else:
+            short = f"{day:02d}/{m:02d}"
+            full = f"{short}/{y:04d}"
+        if style == "short":
+            return short
+        if style == "day":
+            name = _WEEKDAYS[code][moment.weekday()]
+            return f"{full} ({name})" if code in ("ja", "ko") else f"{name}, {full}"
+        return f"{full} {clock}" if clock else full
+    except Exception:
+        return None
+
+
 def fmt_date(moment: Any, style: str) -> str | None:
-    """Text for a datetime in Russian (24-hour clock, genitive month names) or Chinese (see ``_fmt_date_zh``), or None in
+    """Localized display text for a date or time. Return None in
     English mode (or for an unknown style or bad input) so the caller keeps
     its own English format. ``style``: "date" (5 января 2026 г.), "date_time" (5 января 2026 г., 14:05),
     "short" (5 января), "day" (понедельник, 5 января 2026 г.), "clock" (14:05)."""
 
+    if _language in _WEEKDAYS:
+        return _fmt_local_date(moment, style, _language)
     if _language in _CHINESE:
         return _fmt_date_zh(moment, style)
     if _language != "ru":
