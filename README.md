@@ -149,3 +149,5 @@ Made with AI. Under my direction, Claude and OpenAI Codex wrote most of the code
 The combined release uses GNU GPL version 3 only. Upstream MO2 files retain their original GPL version 3-or-later grant. See [LICENSE](https://github.com/sayngwyn/modlist-companion/blob/main/LICENSE), [THIRD_PARTY_NOTICES.md](https://github.com/sayngwyn/modlist-companion/blob/main/THIRD_PARTY_NOTICES.md) and [MODIFICATIONS.md](https://github.com/sayngwyn/modlist-companion/blob/main/MODIFICATIONS.md).
 
 The sayngwyn skull mark is © sayngwyn, all rights reserved. It is not covered by this project's GPL-3.0 license and is included only for this program's window. Forks must remove or replace it. The Sayngwyn Serif font is under the SIL Open Font License 1.1 (`OFL.txt` beside it).
+
+The code's license doesn't cover the sayngwyn skull mark or page art. Existing permissions still apply.
