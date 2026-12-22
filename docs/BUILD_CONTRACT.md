@@ -235,6 +235,9 @@ afterwards, so the packages ship that DLL unchanged (reuse mode, below) and
 `release_identity.json` names the build. Its prefix was made again, and it is a
 new one: the hashes in its build record are not those of the 1.0.0 record.
 
+1.4.1 changes Python only and ships this same 1.4.0 DLL in reuse mode, so the
+native installer still reports 1.4.0.
+
 - Qt 6.7.1 `win64_msvc2019_64` from Qt's online repository
   (`qt.qt6.671.win64_msvc2019_64`). SHA-256 of the two archives used: qtbase
   `35727e2f8836e5e2c6b060e1b8a6f2cf107ada1355a18645e62674633a27c6dd`, qttools

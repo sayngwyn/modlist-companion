@@ -810,10 +810,10 @@ def test_release_identity_representations_and_canonical_filenames(tmp_path) -> N
 
     assert identity["public_semver"] == release.PACKAGE_VERSION
     assert identity["pep440"] == pyproject["project"]["version"]
-    assert identity["mo2_version"] == identity["public_semver"] == "1.4.0"
-    assert release.BINARY_ARCHIVE_NAME == "modlist-companion-1.4.0.zip"
+    assert identity["mo2_version"] == identity["public_semver"] == "1.4.1"
+    assert release.BINARY_ARCHIVE_NAME == "modlist-companion-1.4.1.zip"
     assert release.SOURCE_ARCHIVE_NAME == (
-        "modlist-companion-1.4.0-source.zip"
+        "modlist-companion-1.4.1-source.zip"
     )
     cache = presets["configurePresets"][0]["cacheVariables"]
     assert cache["FOMOD_LOGGER_RELEASE_BUILD"] is True
@@ -1507,7 +1507,7 @@ def test_the_plus_archives_name_their_contents_and_their_source():
     source_zip = plus.build_plus_source_archive_bytes(sources, commit="e" * 40)
     binary_zip = plus.build_plus_binary_archive_bytes(files, commit="e" * 40, source_filename=plus.SOURCE_ARCHIVE_NAME,
                                                       source_sha256=plus.common.sha256(source_zip))
-    assert plus.BINARY_ARCHIVE_NAME == "modlist-companion-plus-1.4.0.zip"
+    assert plus.BINARY_ARCHIVE_NAME == "modlist-companion-plus-1.4.1.zip"
     with zipfile.ZipFile(io.BytesIO(binary_zip)) as archive:
         manifest = json.loads(archive.read("fomod_logger_plus-manifest.json"))
         assert manifest["product"] == "Modlist Companion (for FOMOD Plus)" and manifest["repository_commit"] == "e" * 40
@@ -1665,7 +1665,7 @@ def test_release_identity_names_the_1_4_0_native_build() -> None:
     release = _release_module()
     identity = release.NATIVE_IDENTITY
     # 1.4.0 changed the native code. Its DLL was built once, and the commits after
-    # that build leave everything it is built from alone.
+    # that build (1.4.1 too) leave everything it is built from alone.
     assert (identity.version, identity.commit) == ("1.4.0", "7be238a44855bb48013e2887ffb0d0c68243a08b")
     assert identity.dll_sha256 == "29e91b6c6af0f4944aa2013362b64489187543727af318cf553f78baf5c9f731"
     assert len(identity.sqlite_sha256) == 64

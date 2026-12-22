@@ -81,16 +81,16 @@ def test_dialog_reports_results_and_rejects_changed_profile(tmp_path, companion_
     dialog = DuplicateDialog(parent, lambda: state.copy())
     dialog._thread.join(5)
     dialog._poll()
-    assert dialog.list.count() == 1
-    assert 'Another copy takes priority' in dialog.list.item(0).text()
-    assert 'MO2 uses this copy' in dialog.list.item(0).text()
+    assert len(dialog._rows) == 1
+    assert 'Another copy takes priority' in dialog._row_items[0].text(0)
+    assert 'MO2 uses this copy' in dialog._row_items[0].text(0)
     dialog.close()
 
     dialog = DuplicateDialog(parent, lambda: state.copy())
     dialog._thread.join(5)
     state['profile'] = 'two'
     dialog._poll()
-    assert dialog.list.count() == 0
+    assert not dialog._rows and not dialog.tree.topLevelItemCount()
     assert 'changed during the scan' in dialog.status.text()
     dialog.close()
     app.processEvents()

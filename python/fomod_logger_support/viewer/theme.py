@@ -468,13 +468,14 @@ def _control_rules(t: Tokens) -> str:
 #fomodCompanion QPushButton#tool:hover, #fomodCompanion QToolButton#tool:hover {{ background: {t.raised.name()}; }}
 #fomodCompanion QPushButton#tool:checked {{ background: {t.accent.name()}; color: {t.on_accent.name()}; border-color: {t.accent.name()}; }}
 #fomodCompanion QPushButton#tool:disabled {{ color: {t.faint.name()}; }}
-#fomodCompanion QTreeWidget#installs, #fomodCompanion QTreeWidget#compareTree, #fomodCompanion QTreeWidget#historyTree {{
+#fomodCompanion QTreeWidget#installs, #fomodCompanion QTreeWidget#compareTree, #fomodCompanion QTreeWidget#historyTree,
+#fomodCompanion QTreeWidget#duplicates {{
     border: 1px solid {t.border.name()}; border-radius: 10px; background: {t.surface.name()};
     alternate-background-color: {(t.alternate or t.raised).name()}; padding: 4px; color: {t.text.name()};
 }}
-#fomodCompanion QTreeWidget#installs::item, #fomodCompanion QTreeWidget#compareTree::item, #fomodCompanion QTreeWidget#historyTree::item {{ padding: 4px 2px; border: none; }}
-#fomodCompanion QTreeWidget#installs::item:hover, #fomodCompanion QTreeWidget#compareTree::item:hover, #fomodCompanion QTreeWidget#historyTree::item:hover {{ background: {hover}; }}
-#fomodCompanion QTreeWidget#installs::item:selected, #fomodCompanion QTreeWidget#compareTree::item:selected, #fomodCompanion QTreeWidget#historyTree::item:selected {{
+#fomodCompanion QTreeWidget#installs::item, #fomodCompanion QTreeWidget#compareTree::item, #fomodCompanion QTreeWidget#historyTree::item, #fomodCompanion QTreeWidget#duplicates::item {{ padding: 4px 2px; border: none; }}
+#fomodCompanion QTreeWidget#installs::item:hover, #fomodCompanion QTreeWidget#compareTree::item:hover, #fomodCompanion QTreeWidget#historyTree::item:hover, #fomodCompanion QTreeWidget#duplicates::item:hover {{ background: {hover}; }}
+#fomodCompanion QTreeWidget#installs::item:selected, #fomodCompanion QTreeWidget#compareTree::item:selected, #fomodCompanion QTreeWidget#historyTree::item:selected, #fomodCompanion QTreeWidget#duplicates::item:selected {{
     background: {selected}; color: {t.text.name()};
 }}
 #fomodCompanion QTreeWidget#compareTree QHeaderView::section {{
@@ -634,7 +635,8 @@ def _brand_usage_rules(t: Tokens) -> str:
     default button, inputs, headers, progress bars, sliders and group boxes."""
 
     bone, deep, deep_hover = t.text.name(), (t.deep or QColor(_BRAND_DEEP)).name(), (t.deep_hover or QColor(_BRAND_DEEP_HOVER)).name()
-    lists = ("QAbstractItemView", "QTreeWidget#installs", "QTreeWidget#compareTree", "QTreeWidget#historyTree")
+    lists = ("QAbstractItemView", "QTreeWidget#installs", "QTreeWidget#compareTree", "QTreeWidget#historyTree",
+             "QTreeWidget#duplicates")
 
     def rows(state: str) -> str:
         return ", ".join(f"#fomodCompanion {view}::item{state}" for view in lists)

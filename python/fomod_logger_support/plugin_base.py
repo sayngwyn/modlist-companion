@@ -42,8 +42,8 @@ _PROFILE_FILES = ("plugins.txt", "loadorder.txt", "modlist.txt")
 _PROFILE_DEBOUNCE_MS = 100
 _WINDOW_ERROR_SECONDS = 600
 _PLUGIN_SUFFIXES = (".esp", ".esm", ".esl")
-_PUBLIC_SEMVER = "1.4.0"
-_MO2_VERSION = "1.4.0"
+_PUBLIC_SEMVER = "1.4.1"
+_MO2_VERSION = "1.4.1"
 # MO2 creates a mod's folder after the installer starts; allow for clock rounding.
 _CREATED_SLACK_SECONDS = 120
 # A new-patch check waits for MO2 to list the new mod and its plugins; it gives up after this.
@@ -1603,7 +1603,9 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         domain = self._game_info().get('nexus_domain', '').casefold()
         supported = domain in {'skyrimspecialedition', 'skyrim', 'fallout4'}
         providers = []
+        installed = []
         for name in mods.allMods():
+            installed.append(str(name))
             if not mods.state(name) & mobase.ModState.ACTIVE:
                 continue
             mod = mods.getMod(name)
@@ -1629,7 +1631,7 @@ class CompanionPlugin(mobase.IPluginTool, mobase.IPluginDiagnose):
         return {'instance_id': stable_instance_id(Path(self._organizer.basePath())),
                 'profile': str(self._organizer.profilePath()), 'providers': providers,
                 'can_inspect': domain == 'skyrimspecialedition', 'ordered': ordered, 'base': base,
-                'archives': archives,
+                'archives': archives, 'installed': installed,
                 'record_format_supported': supported}
 
     def _reinstall(self, name: str, archive: str) -> str:

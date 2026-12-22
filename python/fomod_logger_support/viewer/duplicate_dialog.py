@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 
 import threading
 from typing import Any, Callable
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit,
-                             QListWidget, QPlainTextEdit, QPushButton, QVBoxLayout)
+from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit,
+                             QListWidget, QPlainTextEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 from ..core import EventStore
+from ..core import duplicate_exclusions as exclusions
 from ..core.patch_choices import PatchChoiceIndex
 from ..core.duplicate_patches import ScanCancelled, scan
 from ..core.record_conflicts import FatalScanError, ScanCancelled as ReviewCancelled, inspect_profile
@@ -18,6 +20,8 @@ from ..i18n import tr, trf, trn
 from .conflict_summary import summarize
 
 _FAILURE_ROWS = 200     # more unreadable plugins than this are summarized in one last row
+_SECTION_ROWS = 500     # per section of the duplicate check, so one kind of result never crowds out another
+_COPY_LINES = 6         # a match with more copies than this lists these and counts the rest
 
 
 def _list_names(names, limit=8):
@@ -117,8 +121,7 @@ def _result_plugins(result, deep, stamp):
         wanted = {record.plugin for row in result['records'] for record in row['chain']}
         wanted.update(p for cell in result['cells'] for p in cell['members'])
         return {n for _, n, _ in stamp['ordered'] if n.casefold() in wanted}
-    files = [item for group in result['identical'] for item in group]
-    files.extend(item for row in result['overlaps'] for item in row['files'])
+    files = [item for key in ('priority', 'other', 'copies', 'overlaps') for row in result[key] for item in row['files']]
     return {item['file'] for item in files if item['active'] and item['status'] == 'winning'}
 
 
@@ -143,7 +146,7 @@ class DuplicateDialog(QDialog):
             self.resize(860, 700)
             note = QLabel(tr('Select a result to see which plugin loads last and which values it changes. A difference may be intentional.'))
         else:
-            note = QLabel(tr('This scan looks for identical plugin files and patches that edit the same record. Keep both mods installed until you know what else they provide.'))
+            note = QLabel(tr('This scan looks for identical plugin files and patches that edit the same record. Check what else a mod provides before removing it.'))
         note.setWordWrap(True)
         layout.addWidget(note)
         self.intro = note
@@ -173,10 +176,31 @@ class DuplicateDialog(QDialog):
             self.count = QLabel()
             filters.addWidget(self.count)
             layout.addLayout(filters)
-        self.list = QListWidget()
-        self.list.setAlternatingRowColors(True)
-        self.list.setSpacing(4)
-        layout.addWidget(self.list, 1)
+        # The quick check shows sections (a tree); the record review shows one filtered list.
+        self._row_items: list[QTreeWidgetItem] = []
+        self._copies_expanded = False
+        self._copies_header: QTreeWidgetItem | None = None
+        self._excluded: list[str] = []
+        self._exclusion_state = exclusions.OK
+        self._exclusion_file = (Path(self._database).parent / exclusions.FILE_NAME
+                                if self._database and not deep else None)
+        if deep:
+            self.list = QListWidget()
+            self.list.setAlternatingRowColors(True)
+            self.list.setSpacing(4)
+            layout.addWidget(self.list, 1)
+        else:
+            self.tree = QTreeWidget()
+            self.tree.setObjectName('duplicates')
+            self.tree.setAccessibleName(tr('Duplicate patch check results'))
+            self.tree.setHeaderHidden(True)
+            self.tree.setAlternatingRowColors(True)
+            self.tree.setUniformRowHeights(False)
+            self.tree.setWordWrap(True)
+            self.tree.setTextElideMode(Qt.TextElideMode.ElideNone)
+            self.tree.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+            self.tree.setIndentation(16)
+            layout.addWidget(self.tree, 1)
         self.technical = QCheckBox(tr('Show technical details'))
         self.technical.setEnabled(False)
         self.technical.toggled.connect(self._show_details)
@@ -202,13 +226,29 @@ class DuplicateDialog(QDialog):
         self.choice_note.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.choice_note)
         self.choices.currentIndexChanged.connect(self._explain_choice)
+        if not deep:
+            exclude_row = QHBoxLayout()
+            self.exclude_button = QPushButton(tr('Exclude mod…'))
+            self.exclude_button.setToolTip(tr('Leave one of these mods out of this check only.'))
+            self.exclude_button.clicked.connect(self._choose_exclusion)
+            self.manage_button = QPushButton(tr('Manage exclusions…'))
+            self.manage_button.clicked.connect(self._manage_exclusions)
+            for button in (self.exclude_button, self.manage_button):
+                button.setVisible(self._exclusion_file is not None)
+                button.setEnabled(False)
+                exclude_row.addWidget(button)
+            exclude_row.addStretch(1)
+            layout.addLayout(exclude_row)
         controls = QHBoxLayout()
         controls.addWidget(self.technical)
         self.show_first = QPushButton(tr('Show first mod'))
         self.show_second = QPushButton(tr('Show second mod'))
         self.show_first.clicked.connect(lambda: self._show_mod(0))
         self.show_second.clicked.connect(lambda: self._show_mod(1))
-        self.list.currentRowChanged.connect(self._selection_changed)
+        if deep:
+            self.list.currentRowChanged.connect(self._selection_changed)
+        else:
+            self.tree.currentItemChanged.connect(lambda *_: self._selection_changed(self._current_row()))
         self._selection_changed(-1)
         self.show_first.setVisible(not deep)
         self.show_second.setVisible(not deep)
@@ -253,6 +293,8 @@ class DuplicateDialog(QDialog):
         self.stop_button.setEnabled(True)
         self.stop_button.show()
         self.rescan_button.hide()
+        if not deep:
+            self.manage_button.setEnabled(False)
         try:
             self._stamp = self._snapshot(deep=True) if deep else self._snapshot()
             if self._stamp is None:
@@ -261,11 +303,14 @@ class DuplicateDialog(QDialog):
             self.inspect_button.setEnabled(False)
             initial = self._stamp
             database = self._database
+            if not deep:
+                self._read_exclusions()
+            excluded = tuple(self._excluded)
 
             def work():
                 try:
                     data = (inspect_profile(initial, cancel.is_set) if deep
-                            else scan(initial['providers'], cancel.is_set))
+                            else scan(initial['providers'], cancel.is_set, excluded))
                     try:
                         plugins = _result_plugins(data, deep, initial)
                         data['links'] = _choices_for(database, initial, plugins, cancel.is_set)
@@ -298,7 +343,14 @@ class DuplicateDialog(QDialog):
         self._attribution = {}
         self._link_error = False
         self._requested_key = None
-        self.list.clear()
+        if self._deep:
+            self.list.clear()
+        else:
+            if self._copies_header is not None:
+                self._copies_expanded = self._copies_header.isExpanded()
+            self._copies_header = None
+            self._row_items = []
+            self.tree.clear()
         self.status.setToolTip('')
         if self._deep:
             self.intro.hide()
@@ -314,6 +366,14 @@ class DuplicateDialog(QDialog):
             self.count.clear()
         self._selection_changed(-1)
         self._start_scan()
+
+    def _current_row(self) -> int:
+        """The index into the rows of what is selected, or -1 (nothing, or a section heading)."""
+        if self._deep:
+            return self.list.currentRow()
+        item = self.tree.currentItem()
+        index = item.data(0, Qt.ItemDataRole.UserRole) if item is not None else None
+        return index if isinstance(index, int) else -1
 
     def _selection_changed(self, row: int):
         self.choices.clear()
@@ -332,18 +392,27 @@ class DuplicateDialog(QDialog):
             for widget in (self._choice_label, self.choices, self.show_choice):
                 widget.setVisible(bool(options))
             self.choice_note.setVisible(bool(options) and bool(self.choice_note.text()))
-        self.technical.setEnabled(row >= 0)
+        # The quick check switches every row at once, so it needs results, not a selection.
+        self.technical.setEnabled(row >= 0 if self._deep else bool(self._rows))
         if self._deep:
             self._show_details()
             return
+        # A result can be two plugins of one mod: then there is one mod to show or leave out.
+        one_mod = row >= 0 and len({entry['mod'].casefold() for entry in self._rows[row].get('files', ())}) == 1
+        self.show_first.setText(tr('Show mod') if one_mod else tr('Show first mod'))
         self.show_first.setEnabled(row >= 0)
-        self.show_second.setEnabled(row >= 0)
+        self.show_second.setVisible(not one_mod)
+        self.show_second.setEnabled(row >= 0 and not one_mod)
+        if hasattr(self, 'exclude_button'):
+            self.exclude_button.setToolTip(tr('Leave this mod out of this check only.') if one_mod
+                                           else tr('Leave one of these mods out of this check only.'))
+            self.exclude_button.setEnabled(row >= 0 and self._exclusion_file is not None)
 
     def _show_details(self):
         if not self._deep:
             key = 'technical' if self.technical.isChecked() else 'overview'
-            for index, row in enumerate(self._rows):
-                self.list.item(index).setText(row[key])
+            for item, row in zip(self._row_items, self._rows):
+                item.setText(0, row[key])
             return
         index = self.list.currentRow()
         if index < 0:
@@ -386,6 +455,8 @@ class DuplicateDialog(QDialog):
         self.status.setToolTip('')
         if self._deep:
             self.intro.hide()
+        if not self._deep:
+            self.manage_button.setEnabled(self._exclusion_file is not None)
         if self._cancel.is_set() or self._result.get('cancelled'):
             self.status.setText(tr('Scan cancelled.'))
             return
@@ -412,70 +483,211 @@ class DuplicateDialog(QDialog):
         if self._deep:
             self._records(result)
             return
+        self._show_sections(result)
+
+    def _show_sections(self, result):
+        sections = (('priority', tr('Identical plugins that can load together'), self._add_identical),
+                    ('overlaps', tr('Patches that edit the same record'), self._add_overlap),
+                    ('other', tr('Other identical files'), self._add_identical),
+                    ('copies', tr('Overwritten copies'), self._add_copies))
         truncated = False
-        for group in result['identical']:
-            # A group can contain more than two providers; expose every pair for navigation.
-            for index, first in enumerate(group):
-                for second in group[index + 1:]:
-                    if first['mod'].casefold() != second['mod'].casefold():
-                        if len(self._rows) >= 500:
-                            truncated = True
-                            break
-                        self._add(tr('Identical plugin files (SHA-256)'), first, second, '')
-                if truncated:
-                    break
-            if len(self._rows) >= 500:
-                break
-        for overlap in result['overlaps']:
-            if len(self._rows) >= 500:
+        first = None
+        for key, title, add in sections:
+            found = result[key]
+            if not found:
+                continue
+            shown = found[:_SECTION_ROWS]
+            more = key == 'overlaps' and result.get('limited')
+            if len(found) > len(shown) or more:
                 truncated = True
-                break
-            record = overlap['records'][0]
-            evidence = trf('Shared record: {master} / {record_type} / {form_id}', master=record[0],
-                           record_type=record[2], form_id=f'{record[1]:06X}')
-            shared = sorted((overlap['files'][0]['masters'] & overlap['files'][1]['masters'])
-                            - (overlap['files'][0]['base'] | overlap['files'][1]['base']))
-            evidence += '\n' + trf('Shared non-game masters: {masters}', masters=', '.join(shared))
-            self._add(tr('Patches that edit the same record'), overlap['files'][0], overlap['files'][1], evidence, record)
-        if self._rows:
-            self.list.setCurrentRow(0)
-        if result['errors']:
-            self.status.setText(trf('Partial scan. Some files could not be read. Check the file paths in MO2. Results shown: {count}.', count=len(self._rows)))
-        elif self._rows:
-            self.status.setText(trf('Matches to check: {count}. A match alone does not mean a patch is broken.', count=len(self._rows)))
-        else:
-            self.status.setText(tr('No matches in this quick scan. Other plugins may still change the same values.'))
-        if not (self._stamp or {}).get('record_format_supported'):
-            self.status.setText(self.status.text() + ' ' + tr('Record overlap checks are not supported for this game.'))
-        if truncated or result.get('limited'):
-            self.status.setText(self.status.text() + ' ' + tr('Only the first 500 results are shown.'))
+                heading = (trf('{title} (first {shown} of more than {count})', title=title, shown=len(shown),
+                               count=len(found)) if more else
+                           trf('{title} (first {shown} of {count})', title=title, shown=len(shown), count=len(found)))
+            else:
+                heading = trf('{title} ({count})', 'a results section heading', title=title, count=len(found))
+            header = QTreeWidgetItem([heading])
+            header.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            font = self.tree.font()
+            font.setBold(True)
+            header.setFont(0, font)
+            self.tree.addTopLevelItem(header)
+            for row in shown:
+                child = add(header, row)
+                if key != 'copies' and first is None:
+                    first = child
+            if key == 'copies':
+                self._copies_header = header
+                header.setExpanded(self._copies_expanded)
+            else:
+                header.setExpanded(True)
+        if first is not None:
+            self.tree.setCurrentItem(first)
+        self._selection_changed(self._current_row())
+        self.status.setText(self._summary(result, truncated))
         if result['errors']:
             self.status.setToolTip('\n'.join(result['errors']))
-            self.status.setText(self.status.text() + ' ' + str(result['errors'][0]))
 
-    def _add(self, title, first, second, evidence, record=None):
-        def line(item):
-            status = (tr('MO2 uses this copy') if item['active'] else tr('Plugin disabled')) if item['status'] == 'winning' else (tr('Another copy takes priority') if item['status'] == 'shadowed' else tr('Could not tell which copy MO2 uses'))
-            return trf('{mod} — {file} ({status})', mod=item['mod'], file=item['file'], status=status)
-        links = self._links([f['file'].casefold() for f in (first, second)
-                             if f['active'] and f['status'] == 'winning'])
-        text = '\n'.join(part for part in (title, line(first), line(second), evidence) if part)
-        if not evidence:
-            headline = tr('Identical plugin files')
-            hint = tr('The plugin files are identical. Other files in these mods may differ.')
+    def _summary(self, result, truncated: bool) -> str:
+        count = len(result['priority']) + len(result['overlaps']) + len(result['other'])
+        if result['errors']:
+            text = trf('Partial scan. Some files could not be read. Check the file paths in MO2. Results shown: {count}.',
+                       count=len(self._rows))
+        elif count:
+            text = trf('Matches to check: {count}. A match alone does not mean a patch is broken.', count=count)
+        elif result['all_excluded']:
+            text = tr('Every enabled mod with plugins is excluded from this check. Open Manage exclusions to bring one back.')
+        elif result['copies']:
+            text = tr('Nothing to check in this quick scan. Identical copies that MO2 overwrites are listed under '
+                      'Overwritten copies.')
         else:
-            headline = title
-            hint = (tr('Select Review plugin conflicts to compare their changes.')
-                    if (self._stamp or {}).get('can_inspect') else tr('These patches may change different values.'))
-        overview = '\n'.join((headline, line(first), line(second), hint))
-        self._rows.append({'links': links, 'files': [{'mod': first['mod']}, {'mod': second['mod']}],
-                           'technical': text, 'overview': overview, 'key': record})
-        self.list.addItem(overview)
-        self.list.item(self.list.count() - 1).setToolTip(text)
+            text = tr('No matches in this quick scan. Other plugins may still change the same values.')
+        if not (self._stamp or {}).get('record_format_supported'):
+            text += ' ' + tr('Record overlap checks are not supported for this game.')
+        if truncated:
+            text += ' ' + tr('Only the first 500 results in each section are shown.')
+        if self._excluded:
+            text += ' ' + trn(len(self._excluded), '{n} mod is excluded from this check.',
+                              '{n} mods are excluded from this check.')
+        if self._exclusion_state != exclusions.OK:
+            text += ' ' + tr('The exclusion list could not be read, so nothing is excluded.')
+        if result['errors']:
+            text += ' ' + str(result['errors'][0])
+        return text
+
+    def _line(self, item) -> str:
+        if item['status'] == 'winning':
+            status = tr('MO2 uses this copy') if item['active'] else tr('Plugin disabled')
+        else:
+            status = (tr('Another copy takes priority') if item['status'] == 'shadowed'
+                      else tr('Could not tell which copy MO2 uses'))
+        return trf('{mod} — {file} ({status})', mod=item['mod'], file=item['file'], status=status)
+
+    def _lines(self, files) -> list[str]:
+        lines = [self._line(item) for item in files[:_COPY_LINES]]
+        if len(files) > _COPY_LINES:
+            rest = len(files) - _COPY_LINES
+            lines.append(trn(rest, 'and {n} more copy', 'and {n} more copies'))
+        return lines
+
+    def _add(self, header, files, technical, overview, key=None):
+        links = self._links(list(dict.fromkeys(item['file'].casefold() for item in files
+                                               if item['active'] and item['status'] == 'winning')))
+        item = QTreeWidgetItem([overview])
+        item.setData(0, Qt.ItemDataRole.UserRole, len(self._rows))
+        item.setToolTip(0, technical)
+        header.addChild(item)
+        self._row_items.append(item)
+        self._rows.append({'links': links, 'files': [{'mod': entry['mod']} for entry in files],
+                           'technical': technical, 'overview': overview, 'key': key})
+        return item
+
+    def _add_identical(self, header, row):
+        files, why = row['files'], row['why']
+        hint = {'both': tr('Both plugins are enabled and their files are identical. Check whether you need both.'),
+                'unknown': tr('Companion couldn’t tell which copy MO2 uses. Check these mods’ priority in MO2.'),
+                'overwritten': tr('At least one of these copies is overwritten, so they don’t load together.'),
+                'disabled': tr('At least one of these plugins is disabled, so they don’t load together now.')}[why]
+        technical = '\n'.join([tr('Identical plugin files (SHA-256)'), *(self._line(item) for item in files)])
+        overview = '\n'.join([*self._lines(files), hint])       # the section heading already says identical
+        return self._add(header, files, technical, overview)
+
+    def _add_copies(self, header, row):
+        files = row['files']
+        winner = 'Overwrite' if row['winner'].casefold() == 'overwrite' else row['winner']
+        if row['listed'] and row['active'] and len(files) == 2:
+            hint = trf('MO2 uses the copy from {mod}. The other copy won’t load separately.', mod=winner)
+        elif row['listed'] and row['active']:       # no number shown, so two sentences rather than plural forms
+            hint = trf('MO2 uses the copy from {mod}. The other copies won’t load separately.', mod=winner)
+        elif row['listed']:
+            hint = trf('MO2 would use the copy from {mod}, but the plugin is disabled.', mod=winner)
+        elif row['content'] == 'different':
+            hint = trf('MO2 uses a different file from {mod}. These identical copies are overwritten.', mod=winner)
+        else:
+            hint = trf('MO2 uses the copy from {mod}. These identical copies are overwritten.', mod=winner)
+        technical = '\n'.join([tr('Identical plugin files (SHA-256)'), *(self._line(item) for item in files)])
+        overview = '\n'.join([row['file'], *self._lines(files), hint])
+        return self._add(header, files, technical, overview)
+
+    def _add_overlap(self, header, overlap):
+        files = overlap['files']
+        record = overlap['records'][0]
+        evidence = trf('Shared record: {master} / {record_type} / {form_id}', master=record[0],
+                       record_type=record[2], form_id=f'{record[1]:06X}')
+        shared = sorted((files[0]['masters'] & files[1]['masters']) - (files[0]['base'] | files[1]['base']))
+        evidence += '\n' + trf('Shared non-game masters: {masters}', masters=', '.join(shared))
+        title = tr('Patches that edit the same record')
+        hint = (tr('Select Review plugin conflicts to compare their changes.')
+                if (self._stamp or {}).get('can_inspect') else tr('These patches may change different values.'))
+        lines = [self._line(item) for item in files]
+        return self._add(header, files, '\n'.join([title, *lines, evidence]), '\n'.join([*lines, hint]), record)
+
+    # --- exclusions ----------------------------------------------------------------------------------------------
+    def _profile_key(self, stamp) -> str | None:
+        return exclusions.profile_key((stamp or {}).get('instance_id'), (stamp or {}).get('profile'))
+
+    def _read_exclusions(self):
+        key = self._profile_key(self._stamp)
+        if self._exclusion_file is not None and key:
+            self._excluded, self._exclusion_state = exclusions.excluded(self._exclusion_file, key)
+        else:
+            self._excluded, self._exclusion_state = [], exclusions.OK
+        self.manage_button.setText(trf('Manage exclusions… ({count})', count=len(self._excluded))
+                                   if self._excluded else tr('Manage exclusions…'))
+
+    def _profile_name(self) -> str:
+        return Path(str((self._stamp or {}).get('profile') or '')).name
+
+    def _current_state(self):
+        try:
+            return self._snapshot()
+        except Exception:
+            return None
+
+    def _choose_exclusion(self):
+        row = self._current_row()
+        if row < 0:
+            return
+        names = list(dict.fromkeys(entry['mod'] for entry in self._rows[row]['files']))
+        self._exclude_dialog = ExcludeDialog(self, names, self._profile_name())
+        self._exclude_dialog.accepted.connect(lambda: self._exclude(self._exclude_dialog.chosen()))
+        self._exclude_dialog.open()
+
+    def _exclude(self, name: str):
+        key = self._profile_key(self._stamp)
+        current = self._current_state()
+        if (current is None or self._stamp is None or key is None or self._exclusion_file is None
+                or _signature(current) != _signature(self._stamp)):
+            self.status.setText(tr('The profile or enabled mods changed. Nothing was excluded. Choose Scan again.'))
+            return
+        try:
+            exclusions.change(self._exclusion_file, key, add=(name,))
+        except exclusions.ExclusionError:
+            self.status.setText(tr('The exclusion could not be saved. Nothing changed.'))
+            return
+        self.rescan()
+
+    def _manage_exclusions(self):
+        current = self._current_state()
+        enabled = {mod['name'].casefold() for mod in (current or {}).get('providers', [])}
+        installed = {name.casefold() for name in (current or {}).get('installed', [])}
+        self._manage_dialog = ManageExclusionsDialog(self, self._excluded, enabled, installed, self._profile_name())
+        self._manage_dialog.open()
+
+    def _restore(self, names: list[str]) -> str | None:
+        """Bring mods back into the check. Returns what went wrong, in words, or None."""
+        key = self._profile_key(self._stamp)
+        current = self._current_state()
+        if current is None or key is None or self._exclusion_file is None or self._profile_key(current) != key:
+            return tr('The profile changed. Nothing was restored. Close this window and choose Scan again.')
+        try:
+            exclusions.change(self._exclusion_file, key, remove=tuple(names))
+        except exclusions.ExclusionError:
+            return tr('The list could not be saved. Nothing was restored.')
+        return None
 
     def _open_records(self):
         self._review = DuplicateDialog(self, self._snapshot, deep=True)
-        selected = self.list.currentRow()
+        selected = self._current_row()
         if selected >= 0:
             self._review._requested_key = self._rows[selected].get('key')
         self._review.open()
@@ -713,7 +925,7 @@ class DuplicateDialog(QDialog):
         self.status.setText(tr('The current installer choice could not be verified. Close this window and scan again.'))
 
     def _show_mod(self, index):
-        row = self.list.currentRow()
+        row = self._current_row()
         if row < 0 or row >= len(self._rows):
             return
         name = self._rows[row]['files'][index]['mod']
@@ -735,3 +947,109 @@ class DuplicateDialog(QDialog):
         self._cancel.set()
         self._timer.stop()
         super().closeEvent(event)
+
+
+class ExcludeDialog(QDialog):
+    """Which of the selected result's mods to leave out, saying exactly what that does."""
+
+    def __init__(self, parent, names: list[str], profile: str):
+        super().__init__(parent)
+        self.setWindowTitle(tr('Exclude a mod from this check'))
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+        prompt = tr('Choose the mod to leave out:') if len(names) > 1 else tr('Mod to leave out:')
+        label = QLabel(prompt)
+        layout.addWidget(label)
+        self.mods = QListWidget()
+        self.mods.setAccessibleName(prompt)
+        self.mods.addItems(names)
+        label.setBuddy(self.mods)
+        layout.addWidget(self.mods)
+        note = QLabel(trf('Only the duplicate patch check skips it, and only in the profile “{profile}”. Your mods, '
+                          'plugins and load order don’t change. You can bring it back under Manage exclusions.',
+                          profile=profile))
+        note.setTextFormat(Qt.TextFormat.PlainText)
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        self.accept_button = QPushButton()
+        self.accept_button.clicked.connect(self.accept)
+        cancel = QPushButton(tr('Cancel'))
+        cancel.clicked.connect(self.reject)
+        buttons.addWidget(self.accept_button)
+        buttons.addWidget(cancel)
+        layout.addLayout(buttons)
+        self.mods.currentTextChanged.connect(self._name_button)
+        self.mods.setCurrentRow(0)
+
+    def _name_button(self, name: str):
+        # The button names the mod; a very long name is cut in the middle and stays whole in the list above.
+        shown = self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, 260)
+        self.accept_button.setText(trf('Exclude “{mod}”', mod=shown.replace('&', '&&')))
+        self.accept_button.setEnabled(bool(name))
+
+    def chosen(self) -> str:
+        item = self.mods.currentItem()
+        return item.text() if item is not None else ''
+
+
+class ManageExclusionsDialog(QDialog):
+    """The mods this profile leaves out of the duplicate check, and the way to bring them back."""
+
+    def __init__(self, owner: DuplicateDialog, names: list[str], enabled: set[str], installed: set[str], profile: str):
+        super().__init__(owner)
+        self._owner = owner
+        self._changed = False
+        self.setWindowTitle(tr('Manage exclusions'))
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+        heading = QLabel(trf('Left out of the duplicate patch check in the profile “{profile}”:', profile=profile))
+        heading.setTextFormat(Qt.TextFormat.PlainText)
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+        self.mods = QListWidget()
+        self.mods.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.mods.setAccessibleName(tr('Excluded mods'))
+        for name in names:
+            key = name.casefold()
+            text = (name if key in enabled else
+                    trf('{mod} (not enabled in this profile)', mod=name) if key in installed else
+                    trf('{mod} (not installed under this name)', mod=name))
+            self.mods.addItem(text)
+            self.mods.item(self.mods.count() - 1).setData(Qt.ItemDataRole.UserRole, name)
+        layout.addWidget(self.mods)
+        self.note = QLabel(tr('No mods are excluded.'))
+        self.note.setWordWrap(True)
+        self.note.setVisible(not names)
+        layout.addWidget(self.note)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        self.restore_button = QPushButton(tr('Restore selected'))
+        self.restore_button.clicked.connect(self.restore)
+        close = QPushButton(tr('Close'))
+        close.clicked.connect(self.reject)
+        buttons.addWidget(self.restore_button)
+        buttons.addWidget(close)
+        layout.addLayout(buttons)
+        self.mods.itemSelectionChanged.connect(lambda: self.restore_button.setEnabled(bool(self.mods.selectedItems())))
+        self.restore_button.setEnabled(False)
+        if names:
+            self.mods.setCurrentRow(0)
+        self.finished.connect(lambda _: self._owner.rescan() if self._changed else None)
+
+    def restore(self):
+        items = self.mods.selectedItems()
+        if not items:
+            return
+        problem = self._owner._restore([item.data(Qt.ItemDataRole.UserRole) for item in items])
+        if problem:
+            self.note.setText(problem)
+            self.note.show()
+            return
+        self._changed = True
+        for item in items:
+            self.mods.takeItem(self.mods.row(item))
+        if not self.mods.count():
+            self.note.setText(tr('No mods are excluded.'))
+            self.note.show()

@@ -117,12 +117,12 @@ def test_disabled_copy_is_distinct_from_a_shadowed_file(companion_qt, tmp_path):
     view = DuplicateDialog(parent, lambda: dict(providers=providers, record_format_supported=False))
     view._thread.join(4)
     view._poll()
-    text = view.list.item(0).text()
+    text = view._row_items[0].text(0)
     assert 'Plugin disabled' in text and 'Another copy takes priority' in text
     assert 'MO2 uses this copy' not in text and not view.show_choice.isEnabled()
     assert 'not supported' in view.status.text() and 'SHA-256' not in text
     view.technical.click()
-    assert 'SHA-256' in view.list.item(0).text()
+    assert 'SHA-256' in view._row_items[0].text(0)
     view.close()
     app.processEvents()
     assert not qtenv.desktop_windows()

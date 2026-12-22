@@ -80,23 +80,136 @@ def _records(path: Path, cancelled: Callable[[], bool]) -> tuple[set[str], set[t
     return set(masters), found
 
 
-def scan(providers: list[dict[str, Any]], cancelled: Callable[[], bool] = lambda: False) -> dict[str, Any]:
+def _sort_key(item: dict) -> tuple[str, str]:
+    return item['file'].casefold(), item['mod'].casefold()
+
+
+def _identical_rows(files: list[dict], everything: list[dict], known: set[str],
+                    cancelled: Callable[[], bool]) -> dict[str, list[dict]]:
+    """Sort files with identical bytes into what they mean for the player.
+
+    ``files`` are the ones to report (excluded mods left out); ``everything`` also holds the excluded ones, so a
+    statement about MO2's winner stays true when the winner's mod is excluded. ``known`` holds the casefolded origin
+    names that are a real answer from MO2.
+
+    * ``priority``: different file names that are both in use right now, from one mod or several.
+    * ``copies``: one file name in several mods, where MO2 says which one it uses.
+    * ``other``: every other identical match (unknown priority, a disabled plugin, an overwritten copy).
+
+    The number of rows grows with the number of files, never with the number of pairs.
+    """
+    priority: list[dict] = []
+    other: list[dict] = []
+    copies: list[dict] = []
+    winners = {(item['file'].casefold(), item['mod'].casefold()): item for item in everything}
+    by_hash: dict[str, list[dict]] = defaultdict(list)
+    for item in files:
+        by_hash[item['hash']].append(item)
+    for digest, group in by_hash.items():
+        if cancelled():
+            raise ScanCancelled()
+        if len(group) < 2:
+            continue
+        by_name: dict[str, list[dict]] = defaultdict(list)
+        for item in sorted(group, key=_sort_key):
+            by_name[item['file'].casefold()].append(item)
+        active: list[dict] = []      # one per file name: the copy MO2 loads
+        idle: list[dict] = []        # one per file name that is not loading from this group
+        for name, same in by_name.items():
+            origin = same[0]['origin']
+            winner = next((item for item in same if item['mod'].casefold() == origin.casefold()), None)
+            if origin.casefold() not in known:
+                if len(same) > 1:
+                    other.append({'files': same, 'why': 'unknown'})
+                idle.append(same[0])
+                continue
+            if winner is not None:
+                (active if winner['active'] else idle).append(winner)
+                state = 'same'
+                same = [winner] + [item for item in same if item is not winner]
+            else:
+                actual = winners.get((name, origin.casefold()))
+                state = 'unread' if actual is None else 'same' if actual['hash'] == digest else 'different'
+                idle.append(same[0])
+            if len(same) > 1:
+                copies.append({'file': same[0]['file'], 'files': same, 'winner': origin, 'content': state,
+                               'listed': winner is not None, 'active': same[0]['active']})
+        _pair_names(active, idle, priority, other)      # one mod alone only ever gives rows for loading names
+    for rows in (priority, other, copies):
+        rows.sort(key=lambda row: [_sort_key(item) for item in row['files'][:2]])
+    return {'priority': priority, 'other': other, 'copies': copies}
+
+
+def _pair_names(active: list[dict], idle: list[dict], priority: list[dict], other: list[dict]) -> None:
+    """Pair identical files that have different names, so a group of n names gives fewer than n rows and every name
+    still shows up.
+
+    Names that load together pair with each other, from one mod or several (another mod's file is the preferred
+    partner). A name that isn't loading is only paired with another mod's file: one mod shipping a spare copy that is
+    off or overwritten is not worth a row.
+    """
+    loading = sorted(active, key=_sort_key)
+    ordered = loading + sorted(idle, key=_sort_key)
+    seen: set[frozenset[int]] = set()
+
+    def partners(pool: list[dict]) -> Callable[[dict], dict]:
+        # The two possible partners are looked up once, so a large group stays linear.
+        first = pool[0]
+        away = next((item for item in pool if item['mod'].casefold() != first['mod'].casefold()), None)
+
+        def pick(item: dict) -> dict:
+            if item['mod'].casefold() != first['mod'].casefold():
+                return first
+            return away if away is not None else pool[1] if item is first else first
+
+        return pick
+
+    def add(rows: list[dict], item: dict, partner: dict, why: str) -> None:
+        key = frozenset((id(item), id(partner)))
+        if key not in seen:
+            seen.add(key)
+            rows.append({'files': sorted((item, partner), key=_sort_key), 'why': why})
+
+    if len(loading) > 1:
+        pick = partners(loading)
+        for item in loading:
+            add(priority, item, pick(item), 'both')
+    if len(ordered) > 1:
+        pick = partners(ordered)
+        for item in ordered[len(loading):]:
+            partner = pick(item)
+            if partner['mod'].casefold() == item['mod'].casefold():
+                continue
+            statuses = {item['status'], partner['status']}
+            add(other, item, partner,
+                'unknown' if 'unknown' in statuses else 'overwritten' if 'shadowed' in statuses else 'disabled')
+
+
+def scan(providers: list[dict[str, Any]], cancelled: Callable[[], bool] = lambda: False,
+         excluded: tuple[str, ...] | list[str] = ()) -> dict[str, Any]:
     """Scan snapshots {name, path, origins}; return identical files, overlaps and unreadable files.
 
     Origins maps plugin filename (casefolded) to MO2's winning mod name. Files that
     change during either read are excluded. No changes are made to installations.
+
+    ``excluded`` names mods the player has left out of this check. Their files are still hashed, only so that what is
+    said about MO2's winner stays true; they appear in no result, and their read errors are not reported.
     """
+    skipped = {name.casefold() for name in excluded}
     files = []
     errors = []
     retained = 0
+    known = {'overwrite'} | {provider['name'].casefold() for provider in providers}
     for provider in providers:
         if cancelled():
             raise ScanCancelled()
         root = Path(provider['path'])
+        left_out = provider['name'].casefold() in skipped
         try:
-            entries = list(root.iterdir())
+            entries = sorted(root.iterdir(), key=lambda entry: entry.name.casefold())
         except OSError:
-            errors.append(str(root))
+            if not left_out:
+                errors.append(str(root))
             continue
         for path in entries:
             if cancelled():
@@ -116,7 +229,8 @@ def scan(providers: list[dict[str, Any]], cancelled: Callable[[], bool] = lambda
                 active = path.name.casefold() in provider.get('active', [])
                 records, masters = set(), set()
                 record_error = False
-                if winning and active and 'patch' in path.stem.casefold() and provider.get('record_format_supported', False):
+                if (winning and active and not left_out and 'patch' in path.stem.casefold()
+                        and provider.get('record_format_supported', False)):
                     try:
                         masters, records = _records(path, cancelled)
                     except (OSError, ValueError, struct.error):
@@ -130,17 +244,23 @@ def scan(providers: list[dict[str, Any]], cancelled: Callable[[], bool] = lambda
                     raise OSError('file changed during scan')
                 files.append({'mod': provider['name'], 'file': path.name, 'path': str(path),
                               'status': ('winning' if winning
-                                         else 'shadowed' if origin else 'unknown'),
+                                         else 'shadowed' if origin.casefold() in known else 'unknown'),
+                              'origin': origin, 'left_out': left_out,
                               'active': active, 'hash': digest.hexdigest(), 'records': records, 'masters': masters,
                               'base': set(provider.get('base', []))})
                 if record_error:
                     errors.append(str(path))
             except OSError:
-                errors.append(str(path))
+                if not left_out:
+                    errors.append(str(path))
+    everything, files = files, [item for item in files if not item['left_out']]
     by_hash: dict[str, list[dict]] = defaultdict(list)
     for item in files:
         by_hash[item['hash']].append(item)
     identical = [items for items in by_hash.values() if len({i['mod'].casefold() for i in items}) > 1]
+    rows = _identical_rows(files, everything, known, cancelled)
+    modded = {item['mod'].casefold() for item in everything}
+    all_left_out = bool(modded) and modded <= skipped
     # An inverted index avoids comparing every pair of files in large modlists.
     by_record: dict[tuple, list[int]] = defaultdict(list)
     for index, item in enumerate(files):
@@ -152,7 +272,8 @@ def scan(providers: list[dict[str, Any]], cancelled: Callable[[], bool] = lambda
     def results(limited: bool) -> dict[str, Any]:
         overlaps = [{'files': [files[a], files[b]], 'records': records}
                     for (a, b), records in sorted(pairs.items())]
-        return {'identical': identical, 'overlaps': overlaps, 'errors': errors, 'limited': limited}
+        return {'identical': identical, 'overlaps': overlaps, 'errors': errors, 'limited': limited,
+                'all_excluded': all_left_out, **rows}
 
     for record, indexes in by_record.items():
         if cancelled():

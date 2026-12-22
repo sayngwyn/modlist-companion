@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- The duplicate patch check now shows identical plugins that can load together first. Expand Overwritten copies to see identical files that share a name.
+- You can exclude a mod from this check and bring it back under Manage exclusions. Exclusions apply to the current profile.
+- The new text is translated in all supported languages.
+
 ## 1.4.0
 
 - If an installer offers both an ESP patch and a SkyPatcher version, Companion now checks whether the one you picked covers the other. Check Uncertain matches for possible alternatives. Older installs may need a reinstall to record the installer’s explanation.
