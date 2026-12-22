@@ -50,6 +50,12 @@ target_sources(installer_fomod PRIVATE
   fomodpatchevidence.h
   fomodpreviouschoices.cpp
   fomodpreviouschoices.h
+  fomodchoicereview.cpp
+  fomodchoicereview.h
+  fomodinstallertext.cpp
+  fomodinstallertext.h
+  fomodpreviousdialogs.cpp
+  fomodpreviousdialogs.h
   fomodinstallerdialog.cpp
   fomodinstallerdialog.h
   fomodinstallerdialog.ui
@@ -90,6 +96,7 @@ if(MSVC)
     /Zc:__cplusplus
     /Zf
     /Brepro
+    /utf-8
     /experimental:deterministic
     # uibase headers live outside Git source during normal builds and inside
     # the corresponding-source archive after extraction. Give both layouts
@@ -176,4 +183,27 @@ if(FOMOD_LOGGER_BUILD_NATIVE_TESTS)
     FOMOD_LOGGER_TEST_FIXTURES="${PROJECT_SOURCE_DIR}/tests/native/fixtures"
   )
   target_link_libraries(previous_choices_test PRIVATE Qt6::Core)
+
+  # The two "Find previous installation" screens, driven without MO2.
+  add_executable(previous_dialogs_test
+    "${PROJECT_SOURCE_DIR}/tests/native/previous_dialogs_test.cpp"
+    fomodchoicereview.cpp
+    fomodchoicereview.h
+    fomodinstallertext.cpp
+    fomodinstallertext.h
+    fomodpreviousdialogs.cpp
+    fomodpreviousdialogs.h
+    fomodpreviouschoices.cpp
+    fomodpreviouschoices.h
+  )
+  set_target_properties(previous_dialogs_test PROPERTIES
+    AUTOMOC ON
+    CXX_STANDARD 20
+    CXX_STANDARD_REQUIRED YES
+    CXX_EXTENSIONS NO
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+  )
+  target_include_directories(previous_dialogs_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_compile_options(previous_dialogs_test PRIVATE /utf-8)
+  target_link_libraries(previous_dialogs_test PRIVATE Qt6::Core Qt6::Widgets)
 endif()

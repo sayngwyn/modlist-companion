@@ -17,6 +17,7 @@ import stat
 from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable
 
+from .replacements import SATISFIED, UNCERTAIN, evaluate
 from .words import Trf, english_trf
 
 _WORD = re.compile(r"[^0-9a-z]+")
@@ -405,6 +406,59 @@ def _safe_file(root: str, destination: str) -> bool:
         return False
 
 
+def _trusted_picks(event: dict[str, Any]) -> tuple[bool, list[str] | None]:
+    """Whether the record's picks were seen being made (a live native install, or the choices Plus saved during
+    one), and for Plus the option ids that limit it. Scans and rebuilt or imported records are not."""
+
+    source = event.get("source", {})
+    explicit = source.get("plus_explicit_ids")
+    if source.get("scanned") or source.get("unverified_plus") or "saved_plus_record" in source:
+        return False, None
+    installer = event.get("installer", {}).get("name")
+    if source.get("reconstructed"):
+        if installer != "Modlist Companion (reconstructed from archive)" or not isinstance(explicit, list) or not explicit:
+            return False, None
+        return True, explicit
+    return installer == "FOMOD Logger Native Installer" and explicit is None, None
+
+
+def _replaced(event: dict[str, Any], classified: list, active: set[str],
+              context: dict[str, Any]) -> dict[str, str]:
+    """``replacements.evaluate`` for this install, with what it may look at on disk."""
+
+    needs_of = {candidate["option_id"]: {_fold(n) for n in needs}
+                for candidate, _, needs, state, _ in classified
+                if not candidate["automatic"] and state == "missing"}
+    if not needs_of:
+        return {}
+    trusted, explicit = _trusted_picks(event)
+    name = _fold(event.get("mod", {}).get("name", ""))
+    root = context["roots"].get(name)
+    alone = name in context["enabled"] and len(context["providers"].get(name, [])) == 1
+
+    def file_there(destination: str) -> bool:
+        return bool(alone and root) and _safe_file(str(root), destination)
+
+    def loader_there(dll: str) -> bool:
+        if dll not in context["loaders"]:
+            context["loaders"][dll] = any(
+                os.path.isfile(os.path.join(str(folder), dll))
+                for mod, folder in context["roots"].items() if mod in context["enabled"])
+        return context["loaders"][dll]
+
+    if explicit is not None:
+        # Only what Plus saved as picked counts; an option it merely worked out does not.
+        event = {**event, "steps": [
+            {**step, "groups": [
+                {**group, "options": [
+                    {**option, "selected": option.get("selected") and option.get("id") in explicit}
+                    for option in group.get("options", [])]}
+                for group in step.get("groups", [])]}
+            for step in event.get("steps", [])]}
+    found = evaluate(event, needs_of, active=active, file_there=file_there, loader_there=loader_there)
+    return found if trusted else {option: UNCERTAIN for option in found}
+
+
 def _component_proof(label: str, needs: list[str], context: dict[str, Any]) -> bool:
     """Exact current native selection and a verified destination in its enabled provider.
 
@@ -422,15 +476,8 @@ def _component_proof(label: str, needs: list[str], context: dict[str, Any]) -> b
     if len(related) != 1:
         return False
     event = related[0]
-    source = event.get("source", {})
-    if source.get("scanned") or source.get("unverified_plus") or "saved_plus_record" in source:
-        return False
-    installer = event.get("installer", {}).get("name")
-    explicit = source.get("plus_explicit_ids")
-    if source.get("reconstructed"):
-        if installer != "Modlist Companion (reconstructed from archive)" or not isinstance(explicit, list) or not explicit:
-            return False
-    elif installer != "FOMOD Logger Native Installer" or explicit is not None:
+    trusted, explicit = _trusted_picks(event)
+    if not trusted:
         return False
     indexed = context["indexes"]
     if _fold(provider) not in indexed:
@@ -583,6 +630,7 @@ def find_missed_patches(
     missed = []
     suggestions = []
     uncertain_keys: set[tuple[str, str]] = set()
+    replaced: list[dict[str, str]] = []
     # Materialize once: callers may supply a generator, and component evidence is
     # restricted to current records in this exact instance.
     events = [event for event in events if event.get("instance", {}).get("id") == instance_id
@@ -595,7 +643,7 @@ def find_missed_patches(
         "origins": {_fold(k): v for k, v in (load_order.get("plugin_origins") or {}).items()},
         "roots": {_fold(k): v for k, v in (load_order.get("mod_roots") or {}).items()},
         "enabled": {_fold(v) for v in load_order.get("mods", [])},
-        "indexes": {}, "files": {},
+        "indexes": {}, "files": {}, "loaders": {},
     }
     without_evidence = 0
     for event in events:
@@ -653,6 +701,7 @@ def find_missed_patches(
                 key = (candidate["group_key"], tuple(sorted(_fold(n) for n in needs)))
                 variants.setdefault(key, []).append(proof)
         variant_stats = {key: (len(values), sum(values)) for key, values in variants.items()}
+        stand_ins = _replaced(event, classified, active, proof_context)
 
         for candidate, kind, needs, state, proof in classified:
             if proof_counts.get(tuple(sorted(_fold(n) for n in needs)), 0) > 1:
@@ -675,6 +724,16 @@ def find_missed_patches(
             patch_off = off(plugins)
             if patch_off and state == "missing":
                 state = "patch-disabled"
+            # Another choice may stand in for this one. Only a plain "missing" entry changes: switched-off plugins,
+            # missing masters and an open reminder are still reported.
+            stand_in = stand_ins.get(candidate["option_id"]) if state == "missing" else None
+            if stand_in == SATISFIED and key not in reminded:
+                uncertain_keys.add(key)
+                replaced.append({"event_id": event["event_id"], "option_id": candidate["option_id"]})
+                continue
+            if stand_in == UNCERTAIN:
+                reason = reason or "variant"
+                uncertain_keys.add(key)
             label, label_kind = candidate["label"], candidate.get("label_kind", "")
             if candidate["automatic"]:
                 label, label_kind = f"Automatic patch for {', '.join(needs)}", "automatic_patch"
@@ -750,4 +809,4 @@ def find_missed_patches(
                                   _fold(item["mod_name"]), _fold(item["label"])))
     suggestions.sort(key=lambda item: (order[item["kind"]], _fold(item["mod_name"]), _fold(item["label"])))
     return {"missed": missed, "suggestions": suggestions, "uncertain_keys": uncertain_keys,
-            "events_without_evidence": without_evidence}
+            "replaced": replaced, "events_without_evidence": without_evidence}

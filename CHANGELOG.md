@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- If an installer offers both an ESP patch and a SkyPatcher version, Companion now checks whether the one you picked covers the other. Check Uncertain matches for possible alternatives. Older installs may need a reinstall to record the installer’s explanation.
+- In either edition, right-click a recorded installer in Companion and choose Find previous installation… to compare saved choices. This view leaves your mod alone.
+- In Standard, use Find previous installation… on the first installer page if a mod or download changed names. Review what matches, choose any replacements yourself, then apply your choices. An optional reminder is off by default.
+- Standard now translates the new search and review screens. Both editions include a small Russian wording fix.
+
 ## 1.3.1
 
 - A name alone no longer triggers a missed patch alert. Look under Uncertain matches if you want to check those options.

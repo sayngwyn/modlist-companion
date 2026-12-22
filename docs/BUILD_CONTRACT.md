@@ -227,6 +227,30 @@ extracted; from the earlier package it reads `plugins/fomod_logger.dll`,
 The uibase import library and companion DLL are not supplied. Their hashes stay
 in the unchanged build record; they were build-prefix comparison inputs.
 
+### The 1.4.0 rebuild
+
+1.4.0 changes the native code, so its DLL was newly built, from commit
+`7be238a44855bb48013e2887ffb0d0c68243a08b`. Only documents and this naming changed
+afterwards, so the packages ship that DLL unchanged (reuse mode, below) and
+`release_identity.json` names the build. Its prefix was made again, and it is a
+new one: the hashes in its build record are not those of the 1.0.0 record.
+
+- Qt 6.7.1 `win64_msvc2019_64` from Qt's online repository
+  (`qt.qt6.671.win64_msvc2019_64`). SHA-256 of the two archives used: qtbase
+  `35727e2f8836e5e2c6b060e1b8a6f2cf107ada1355a18645e62674633a27c6dd`, qttools
+  `349b517821d814d6ecad42e7a6e867a77c687e20fdc792e7572f605ac942a7b9`.
+- uibase headers at the pinned commit, as before.
+- `uibase.lib` made from MO2 2.5.2's `uibase.dll` (SHA-256
+  `e2b468c7115dcb14a234a469551d8fdd68063d4901b132d7608c1c2a07867503`):
+  `python -I packaging/make_uibase_import_library.py --uibase-dll <MO2>/uibase.dll
+  --msvc-bin <MSVC>/bin/Hostx64/x64 --output <new folder>`. The DLL imports by
+  name, as the 1.0.0 one does. The companion DLL is that same `uibase.dll`.
+- MSVC v143 (compiler 19.36), Windows SDK 10.0.22621.0, CMake 4.4.2, then the
+  commands under "Pinned native target".
+
+The text below about reuse mode was written for the packages from 1.0.1 to 1.3.1,
+which shipped the 1.0.0 DLL.
+
 ### Rebuilding the native DLL later
 
 The build prefix the 1.0.0 DLL was built in (Qt 6.7.1 and the MO2 2.5.2 uibase

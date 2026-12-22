@@ -62,12 +62,15 @@ bool readHeader(const QJsonObject& event, PreviousInstall& out)
       parseTime(event.value(QStringLiteral("completed_at")).toString());
   out.instanceId =
       event.value(QStringLiteral("instance")).toObject().value(QStringLiteral("id")).toString();
-  out.modName =
-      event.value(QStringLiteral("mod")).toObject().value(QStringLiteral("name")).toString();
-  out.archive = fileNameOf(event.value(QStringLiteral("source"))
-                               .toObject()
-                               .value(QStringLiteral("archive"))
-                               .toString());
+  const QJsonObject mod = event.value(QStringLiteral("mod")).toObject();
+  out.modName           = mod.value(QStringLiteral("name")).toString();
+  out.version           = mod.value(QStringLiteral("version")).toString();
+  out.nexusId           = mod.value(QStringLiteral("nexus_id")).toInt(0);
+  const QJsonObject source = event.value(QStringLiteral("source")).toObject();
+  out.archive = fileNameOf(source.value(QStringLiteral("archive")).toString());
+  out.guessed = source.value(QStringLiteral("reconstructed")).toBool(false) ||
+                source.value(QStringLiteral("scanned")).toBool(false) ||
+                source.value(QStringLiteral("unverified_plus")).toBool(false);
   return !out.eventId.isEmpty() && out.completedAt.isValid() &&
          !out.instanceId.isEmpty();
 }
@@ -137,6 +140,7 @@ bool readImportedHeader(const QJsonObject& record, PreviousInstall& out)
   out.modName = entry.value(QStringLiteral("name")).toString();
   out.archive = fileNameOf(entry.value(QStringLiteral("archive")).toString());
   out.nexusId = entry.value(QStringLiteral("nexus_id")).toInt(0);
+  out.version = entry.value(QStringLiteral("version")).toString();
   return !out.modName.trimmed().isEmpty() && out.completedAt.isValid() &&
          !out.instanceId.isEmpty();
 }
@@ -291,6 +295,39 @@ std::optional<PreviousInstall> findPreviousInstall(const QString& pluginDataPath
     return byPrimary;
   }
   return byOther ? byOther : byArchive;
+}
+
+std::vector<PreviousInstall> listInstalls(const QString& pluginDataPath,
+                                          const QString& instanceId)
+{
+  std::vector<PreviousInstall> found;
+  if (pluginDataPath.isEmpty() || instanceId.isEmpty()) {
+    return found;
+  }
+  const QByteArray instanceBytes = instanceId.toUtf8();
+  for (const bool imported : {false, true}) {
+    const QDir directory(
+        QDir(pluginDataPath).filePath(imported ? kImportedFolder : kEventsFolder));
+    if (!directory.exists()) {
+      continue;
+    }
+    for (const QFileInfo& info : recordFiles(directory)) {
+      const QByteArray bytes = readRecordBytes(info);
+      if (bytes.isEmpty() || !bytes.contains(instanceBytes)) {
+        continue;
+      }
+      std::optional<PreviousInstall> install =
+          imported ? parseImportedInstall(bytes) : parsePreviousInstall(bytes);
+      if (!install || install->instanceId != instanceId || install->options.empty()) {
+        continue;
+      }
+      if (imported) {
+        install->eventId = info.fileName();
+      }
+      found.push_back(std::move(*install));
+    }
+  }
+  return found;
 }
 
 std::optional<PreviousInstall> parseImportedInstall(const QByteArray& json)

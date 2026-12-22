@@ -106,6 +106,9 @@ private:
    * that line up with it; failing that, the choices of an imported choices file
    * (offered, never applied unasked). Never blocks or fails an installation.
    */
+  static bool hasRecords(const QString& pluginDataPath);
+  void loadLanguage() const;
+
   void offerPreviousChoices(FomodInstallerDialog& dialog,
                             const MOBase::GuessedValue<QString>& modName,
                             int nexusId) const;

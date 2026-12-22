@@ -67,6 +67,7 @@ MAX_EVENT_BYTES = 4 * 1024 * 1024      # the largest event file the installer re
 RECORD_MARGIN_BYTES = 128 * 1024       # kept clear of that limit
 MASTERS_MAX_ARCHIVE_BYTES = 128 * 1024 * 1024   # the native installer's limits for reading masters
 MASTERS_MAX_PLUGINS = 400
+DESCRIPTION_MAX = 1000                 # as much of an option's description as a record keeps
 
 _EVENT_NAMESPACE = uuid.UUID("5f0b8c43-3c0e-4c43-a3f4-9d9a52b3c4e1")
 _PLUGIN_EXTENSIONS = (".esp", ".esm", ".esl")
@@ -795,6 +796,9 @@ def _step_events(sim: _Simulation, evidence: dict[str, _Evidence]) -> list[dict[
                 }
                 if item.masters_read:
                     entry["masters"] = list(item.masters)
+                if option.description:
+                    entry["description"] = (option.description if len(option.description) <= DESCRIPTION_MAX
+                                            else option.description[:DESCRIPTION_MAX - 1] + "…")
                 entry["detects"] = list(item.detects)[:MAX_NAMES]
                 entry["files"] = list(item.files)
                 if item.files_truncated:

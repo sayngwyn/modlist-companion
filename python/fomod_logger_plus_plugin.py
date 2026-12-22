@@ -209,8 +209,10 @@ class FomodLoggerPlusPlugin(CompanionPlugin):
             has_choices = self._has_install(store, instance_id, name, installer_only=True)
         earlier = self._records.get(instance_id, key)
         if (has_choices and earlier is not None and earlier.get("digest") == digest
-                and earlier.get("archive") == archive_key):
+                and earlier.get("archive") == archive_key and earlier.get("described") == "1"):
             return          # the same choices of the same archive: not a new install
+        # A record made before 1.4.0 has no option descriptions, which the missed-patch check now reads: the next
+        # reinstall of that mod records it once more.
         job = RebuildJob(
             instance_id=instance_id, instance_label=label, mod_name=name, mod_version=facts["version"],
             nexus_id=facts["nexus_id"], archive_path=facts["archive"], record=text, digest=digest,
@@ -262,7 +264,8 @@ class FomodLoggerPlusPlugin(CompanionPlugin):
         with EventStore(self._data_root / "fomod_logger.sqlite3") as store:
             stored = store.ingest(event)
         self._records.set(job.instance_id, job.mod_name.casefold(), digest=job.digest,
-                          archive=Path(event["source"]["archive"]).name.casefold(), event_id=event["event_id"])  # pyright: ignore[reportOptionalSubscript]  # only stored jobs have an event
+                          archive=Path(event["source"]["archive"]).name.casefold(), event_id=event["event_id"],  # pyright: ignore[reportOptionalSubscript]  # only stored jobs have an event
+                          described="1")
         if stored:
             print(f"[Modlist Companion] stored the install of {job.mod_name} ({result.mode}"
                   f"{': ' + result.reason if result.reason else ''})", file=sys.stderr)

@@ -465,6 +465,23 @@ def test_a_reinstall_with_changed_picks_is_a_new_install_and_the_same_picks_are_
     assert latest["event_id"] not in {first["event_id"], newest["event_id"]}
 
 
+def test_a_record_from_before_descriptions_is_made_once_more_on_reinstall(tmp_path, monkeypatch):
+    _module, plugin, organizer = _plus(tmp_path, monkeypatch, "plus_old_state")
+    mod = _Mod("LiveTest Grass", SKIP_VILLAGE, archive=str(_grass_zip(tmp_path)))
+    _install(plugin, organizer, mod)
+    plugin.manual.run_pending()
+    entry = dict(plugin._records.get(INSTANCE, "livetest grass"))
+    del entry["described"]                                          # what 1.3.1 kept
+    plugin._records.set(INSTANCE, "livetest grass", **entry)
+    time.sleep(0.01)
+    _install(plugin, organizer, mod)
+    plugin.manual.run_pending()
+    assert len(_events(plugin)) == 2
+    time.sleep(0.01)
+    _install(plugin, organizer, mod)
+    assert plugin.manual.pending == [] and len(_events(plugin)) == 2
+
+
 def test_a_new_archive_with_the_same_picks_is_a_new_install(tmp_path, monkeypatch):
     _module, plugin, organizer = _plus(tmp_path, monkeypatch, "plus_new_archive")
     old = _grass_zip(tmp_path)

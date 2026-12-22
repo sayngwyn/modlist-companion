@@ -1,6 +1,7 @@
 #include "installerfomod.h"
 
 #include "fomodinstallerdialog.h"
+#include "fomodinstallertext.h"
 #include "fomodloggereventwriter.h"
 #include "fomodpreviouschoices.h"
 #include "fomodpatchevidence.h"
@@ -15,7 +16,10 @@
 
 #include <algorithm>
 
+#include <QApplication>
 #include <QDateTime>
+#include <QDir>
+#include <QLocale>
 #include <QHash>
 #include <QFileInfo>
 #include <QImageReader>
@@ -90,6 +94,10 @@ QList<PluginSetting> InstallerFomod::settings() const
   result.push_back(PluginSetting("see_disabled_mods",
                                  "treat disabled mods as inactive rather than missing",
                                  QVariant(false)));
+  result.push_back(PluginSetting(
+      "offer_previous_search",
+      "when no earlier choices match an install, point to Find previous installation",
+      QVariant(false)));
   result.push_back(PluginSetting(
       "restore_previous_choices",
       "when a mod has been installed before, select the same options again "
@@ -219,10 +227,43 @@ InstallerFomod::buildFomodTree(std::shared_ptr<const IFileTree> tree) const
   return entries;
 }
 
+bool InstallerFomod::hasRecords(const QString& pluginDataPath)
+{
+  const QDir data(pluginDataPath);
+  for (const auto folder : {FomodLogger::kEventsFolder, FomodLogger::kImportedFolder}) {
+    if (!QDir(data.filePath(folder))
+             .entryList({QStringLiteral("*.json")}, QDir::Files)
+             .isEmpty()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void InstallerFomod::loadLanguage() const
+{
+  // MO2 has no API for its language; read it from the ini it runs on, as the
+  // window does (python/fomod_logger_support/i18n.py).
+  QStringList inis;
+  const QString dataPath = qApp->property("dataPath").toString();
+  for (const QString& folder :
+       {dataPath, m_MOInfo->basePath(), qApp->applicationDirPath()}) {
+    if (!folder.isEmpty()) {
+      inis.append(QDir(folder).filePath(QStringLiteral("ModOrganizer.ini")));
+    }
+  }
+  const QString locales = QDir::cleanPath(
+      QDir(m_MOInfo->pluginDataPath())
+          .filePath(QStringLiteral("../fomod_logger_support/locale")));
+  FomodLogger::loadInstallerText(
+      locales, FomodLogger::mo2Language(inis, QLocale::system().uiLanguages()));
+}
+
 void InstallerFomod::offerPreviousChoices(
     FomodInstallerDialog& dialog, const GuessedValue<QString>& modName, int nexusId) const
 {
   try {
+    loadLanguage();  // every label added here is translated
     FomodLogger::PreviousQuery query;
     query.instanceId = FomodLogger::instanceId(m_MOInfo->basePath());
     // The install is recorded under whatever name the user ends up with. Search the
@@ -246,13 +287,24 @@ void InstallerFomod::offerPreviousChoices(
     // offered, never restored automatically.
     const auto previous =
         FomodLogger::findPreviousInstall(m_MOInfo->pluginDataPath(), query);
-    if (previous && dialog.setPreviousChoices(*previous, restorePreviousChoices())) {
-      return;
+    bool matched =
+        previous && dialog.setPreviousChoices(*previous, restorePreviousChoices());
+    if (!matched) {
+      const auto imported =
+          FomodLogger::findImportedInstall(m_MOInfo->pluginDataPath(), query);
+      matched = imported && dialog.setPreviousChoices(*imported, false);
     }
-    const auto imported =
-        FomodLogger::findImportedInstall(m_MOInfo->pluginDataPath(), query);
-    if (imported) {
-      dialog.setPreviousChoices(*imported, false);
+
+    // For a reinstall the lookup above missed: let the user find the record.
+    const QString data     = m_MOInfo->pluginDataPath();
+    const QString instance = query.instanceId;
+    if (hasRecords(data)) {
+      const bool offer =
+          !matched &&
+          m_MOInfo->pluginSetting(name(), "offer_previous_search").toBool();
+      dialog.offerInstallSearch(
+          [data, instance]() { return FomodLogger::listInstalls(data, instance); },
+          query, offer);
     }
   } catch (const std::exception& e) {
     // A convenience only; the installation goes on without it.

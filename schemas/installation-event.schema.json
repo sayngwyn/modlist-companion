@@ -215,6 +215,10 @@
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string" },
         "selected": { "type": "boolean" },
+        "description": {
+          "type": "string",
+          "description": "The option's description as the author wrote it, cut at 1000 characters. Absent in records from before this field existed, and when it is blank."
+        },
         "enabled": { "type": "boolean" },
         "plugins": { "$ref": "#/$defs/pluginNames" },
         "masters": { "$ref": "#/$defs/pluginNames" },

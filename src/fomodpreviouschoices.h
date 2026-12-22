@@ -10,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <tuple>
+#include <vector>
 
 // Finds a mod's most recent recorded install and lets the installer dialog line its
 // options up with that record. Qt Core only: no MO2 types, so it is testable alone.
@@ -53,6 +54,10 @@ struct PreviousInstall
   QString modName;
   QString archive;  // file name only
   int nexusId = 0;  // 0 when unknown
+  QString version;  // the mod's version at that install, may be empty
+  // Picks nobody saw being made (rebuilt from the archive or found by a scan). Like
+  // imported ones they are only offered, never applied by themselves.
+  bool guessed = false;
   QDateTime completedAt;  // for imported choices: when they were imported
   // True for choices read from an imported choices file rather than one of the user's
   // own installs. The installer only ever offers these; it never applies them by itself.
@@ -110,6 +115,14 @@ std::optional<PreviousInstall> parsePreviousInstall(const QByteArray& json);
  */
 std::optional<PreviousInstall> findPreviousInstall(const QString& pluginDataPath,
                                                    const PreviousQuery& query);
+
+/**
+ * @brief Every install and imported entry recorded for one MO2 instance that has
+ * options, for the user to pick from. Unreadable, oversized or malformed files are
+ * skipped silently.
+ */
+std::vector<PreviousInstall> listInstalls(const QString& pluginDataPath,
+                                          const QString& instanceId);
 
 /**
  * @brief Parse one imported-choices record (written by python/fomod_logger_support/core/

@@ -39,6 +39,7 @@ from ..core.storage import unverified_plus, EventStore
 from ..i18n import tr, tr_known, trf, trn
 from . import model, theme
 from .compare_dialog import CompareDialog
+from .saved_dialog import PreviousInstallDialog
 from .history_view import HistoryView
 from .origin_dialog import FileOriginDialog
 from .rows import TintDelegate
@@ -498,6 +499,7 @@ class LoggerWindow(QWidget):
         self._persist_folds = True
         self._origin_dialog: FileOriginDialog | None = None
         self._compare_dialog: CompareDialog | None = None
+        self._previous_dialog: PreviousInstallDialog | None = None
         self._origin_cache = OriginCache()   # the files of every install, indexed once per state of the database
 
         self._refresh_timer = QTimer(self)
@@ -824,6 +826,8 @@ class LoggerWindow(QWidget):
         self._render()
         if self._compare_dialog is not None:
             self._compare_dialog.retheme()
+        if self._previous_dialog is not None:
+            self._previous_dialog.retheme()
         self.history.retheme()
 
     def _more_button(self) -> QToolButton:
@@ -2522,6 +2526,24 @@ class LoggerWindow(QWidget):
             dialog.activateWindow()
         return dialog
 
+    def find_previous(self, event_id: str, *, show: bool = True) -> PreviousInstallDialog:
+        """Open "Find previous installation" for one mod's current record (reference only)."""
+
+        def source() -> dict[str, Any]:
+            with EventStore(self._database) as store:
+                events = store.history("", include_hidden=True)
+            return {"events": events, "instance": self._this_instance(),
+                    "target": next((e for e in events if e["event_id"] == event_id), None)}
+
+        if self._previous_dialog is not None:
+            self._previous_dialog.close()
+        dialog = self._previous_dialog = PreviousInstallDialog(self, source)
+        if show:
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+        return dialog
+
     # ---------- export and import of choices ----------
 
     def _this_instance(self) -> str:
@@ -2702,6 +2724,8 @@ class LoggerWindow(QWidget):
         if kind == _EVENT:
             if self._personal_here(event):
                 menu.addAction(tr("My choices…"), lambda: self.edit_personal(event_id))
+            if event.get("kind") != "plain" and event.get("instance", {}).get("id") == self._this_instance():
+                menu.addAction(tr("Find previous installation…"), lambda: self.find_previous(event_id))
             if self._eligible_reinstall_event(event):
                 menu.addAction(tr("Reinstall…"), lambda: self._reinstall_event(event_id))
             menu.addAction(tr("Unhide") if event.get("hidden") else tr("Hide", "a menu entry: hide the mod"),
@@ -2795,6 +2819,8 @@ class LoggerWindow(QWidget):
             self._origin_dialog.close()
         if self._compare_dialog is not None:
             self._compare_dialog.close()
+        if self._previous_dialog is not None:
+            self._previous_dialog.close()
         if self._scan_dialog is not None:
             self._scan_dialog.stop()
         if self._flagged:

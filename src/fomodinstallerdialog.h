@@ -36,6 +36,7 @@ along with Mod Organizer.  If not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 
 #include "fomodpatchevidence.h"
+#include "fomodchoicereview.h"
 #include "fomodpreviouschoices.h"
 #include "installerfomod.h"
 
@@ -205,6 +206,8 @@ private:
 
 Q_DECLARE_METATYPE(FileDescriptor*)
 
+class QLabel;
+
 class FomodInstallerDialog : public QDialog, public IConditionTester
 {
   Q_OBJECT
@@ -302,6 +305,17 @@ public:
    */
   bool setPreviousChoices(const FomodLogger::PreviousInstall& previous, bool restoreNow);
 
+  /**
+   * @brief Offer "Find previous installation..." on the first page.
+   *
+   * load() is called only when the button is pressed. With offerNotice the dialog also
+   * says on the first page that nothing matched and where to look. Nothing is selected
+   * until the user has picked a record and accepted the review of its choices.
+   */
+  void offerInstallSearch(
+      std::function<std::vector<FomodLogger::PreviousInstall>()> load,
+      const FomodLogger::PreviousQuery& query, bool offerNotice);
+
 protected:
   virtual bool eventFilter(QObject* object, QEvent* event);
 
@@ -323,6 +337,8 @@ private slots:
   void on_screenshotExpand_clicked();
 
   void on_previousBtn_clicked();
+
+  void on_findPreviousBtn_clicked();
 
 private:
   enum ItemOrder
@@ -515,6 +531,18 @@ private:
     bool selected           = false;
   };
 
+  // The options on offer as the review screen needs them, in logging order.
+  std::vector<FomodLogger::CurrentOption> currentOptions(
+      const std::vector<OptionRef>& refs) const;
+
+  // Take over a reviewed plan and apply it from this (the first) page on.
+  void applyReviewedPlan(const FomodLogger::Plan& plan,
+                         const FomodLogger::PreviousInstall& previous,
+                         const std::vector<FomodLogger::CurrentOption>& current);
+
+  // A line above the buttons; empty hides it.
+  void showNotice(const QString& text);
+
   // The name the FOMOD author gave the option; the button text may carry a tag.
   static QString optionName(const QAbstractButton* choice);
 
@@ -561,6 +589,12 @@ private:
   std::vector<PreviousRef> m_PreviousRefs;
   bool m_PreviousActive = false;  // apply to pages as they are shown
   bool m_SmallInstall = false;
+
+  // Find previous installation (see offerInstallSearch)
+  std::function<std::vector<FomodLogger::PreviousInstall>()> m_LoadInstalls;
+  FomodLogger::PreviousQuery m_Query;
+  bool m_ReviewedPlan = false;  // say what of the plan a page could not take
+  QLabel* m_Notice    = nullptr;
 };
 
 Q_DECLARE_METATYPE(FomodInstallerDialog::GroupType)

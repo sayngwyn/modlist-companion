@@ -140,8 +140,8 @@ def test_imported_choices_are_tagged_and_never_applied_without_the_button() -> N
     dialog = _read(ROOT / "src" / "fomodinstallerdialog.cpp")
     body = dialog[dialog.index("bool FomodInstallerDialog::setPreviousChoices"):]
     body = body[: body.index("void FomodInstallerDialog::applyPreviousToCurrentPage")]
-    assert "restoreNow = restoreNow && !previous.imported;" in body
-    assert 'tr("  (imported)")' in body and 'tr("Select imported")' in body
+    assert "restoreNow = restoreNow && !previous.imported && !previous.guessed;" in body
+    assert 'installerText("(imported)")' in body and 'installerText("Select imported")' in body
     # Only options that exist in this installer, and are the user's to change, are ever tagged or applied.
     assert "!option->stepVisible || !option->enabled" in body
     # The group rules of the apply step: forced/blocked options are never touched and a

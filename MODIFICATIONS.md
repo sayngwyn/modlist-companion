@@ -1,5 +1,9 @@
 # Modification notice - 2026-08-31
 
+## Additional changes - 2026-12-22
+
+Modlist Companion 1.4.0 changes the Standard FOMOD installer to record option descriptions, find saved installations, review and apply selected choices, and translate the added controls. Both editions add record comparison and checks for alternative patches. The Plus edition uses FOMOD Plus separately and does not modify it.
+
 ## Additional changes - 2026-10-21
 
 Modlist Companion is now released in two editions. The standard edition adds,

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(fomod_logger VERSION 1.0.0 LANGUAGES CXX)
+project(fomod_logger VERSION 1.4.0 LANGUAGES CXX)
 
 find_package(Git QUIET)
 find_package(Python3 3.12 QUIET COMPONENTS Interpreter)

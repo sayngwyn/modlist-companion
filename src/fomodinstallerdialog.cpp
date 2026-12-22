@@ -18,7 +18,11 @@ along with Mod Organizer.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "fomodinstallerdialog.h"
+#include "fomodinstallertext.h"
+#include "fomodpreviousdialogs.h"
 #include "ui_fomodinstallerdialog.h"
+
+#include <QLabel>
 
 #include "fomodscreenshotdialog.h"
 #include "igamefeatures.h"
@@ -49,6 +53,7 @@ along with Mod Organizer.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <array>
+#include <set>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -108,6 +113,8 @@ void FomodInstallerDialog::transformToSmallInstall()
   ui->screenshotLabel->setVisible(false);
   ui->stepsStack->setVisible(false);
   ui->previousBtn->setVisible(false);
+  ui->findPreviousBtn->setVisible(false);
+  showNotice(QString());
   m_SmallInstall = true;
   adjustSize();
 }
@@ -881,6 +888,19 @@ QJsonArray FomodInstallerDialog::selectionSnapshot() const
         option.insert("name", optionName(choice));
         option.insert("selected", stepVisible && choice->isChecked());
         option.insert("enabled", choice->isEnabled());
+        // The author's words, kept as evidence (does this choice replace another?).
+        QString description = choice->property("description").toString();
+        if (!description.isEmpty()) {
+          constexpr qsizetype kDescriptionMax = 1000;
+          if (description.size() > kDescriptionMax) {
+            qsizetype cut = kDescriptionMax - 1;
+            if (description.at(cut - 1).isHighSurrogate()) {
+              --cut;
+            }
+            description = description.left(cut) + QChar(0x2026);
+          }
+          option.insert("description", description);
+        }
         optionArray.append(option);
       }
 
@@ -1753,6 +1773,16 @@ void FomodInstallerDialog::updateNextbtnText()
   // is a test to ensure that you have selected at least one item in a
   //'select at least one' box.
   int const page = ui->stepsStack->currentIndex();
+  if (m_LoadInstalls) {
+    // Choosing another record starts from the first page, so nothing already passed
+    // is left half changed.
+    ui->findPreviousBtn->setEnabled(page == 0);
+    ui->findPreviousBtn->setToolTip(
+        page == 0 ? FomodLogger::installerText(
+                        "Use the choices of an earlier install of your own, for example "
+                        "after renaming a mod. Nothing changes until you review and apply.")
+                  : FomodLogger::installerText("Go back to the first page to use this."));
+  }
   QStringList groups_requiring_selection;
   for (QVBoxLayout const* const layout :
        ui->stepsStack->widget(page)->findChildren<QVBoxLayout*>("grouplayout")) {
@@ -1933,6 +1963,7 @@ void FomodInstallerDialog::on_nextBtn_clicked()
     this->accept();
   } else {
     if (nextPage()) {
+      showNotice(QString());
       ui->prevBtn->setEnabled(true);
       displayCurrentPage();
       applyPreviousToCurrentPage();
@@ -1954,6 +1985,7 @@ void FomodInstallerDialog::on_prevBtn_clicked()
     } else {
       previousIndex = ui->stepsStack->currentIndex() - 1;
     }
+    showNotice(QString());
     ui->stepsStack->setCurrentIndex(previousIndex);
     m_PageVisible.resize(previousIndex);
     ui->nextBtn->setText(tr("Next"));
@@ -2066,7 +2098,7 @@ bool FomodInstallerDialog::setPreviousChoices(const FomodLogger::PreviousInstall
   }
   // Imported choices come from a file the user was given, not from their own install:
   // they are offered, and applied only when the user presses the button.
-  restoreNow = restoreNow && !previous.imported;
+  restoreNow = restoreNow && !previous.imported && !previous.guessed;
 
   for (const OptionRef& ref : collectOptions()) {
     const FomodLogger::PreviousOption* option = previous.find(ref.path);
@@ -2085,29 +2117,35 @@ bool FomodInstallerDialog::setPreviousChoices(const FomodLogger::PreviousInstall
     if (option->selected) {
       // Only the button text changes; optionName() keeps the author's name for the
       // log, matching and the screenshot viewer.
-      ref.button->setText(optionName(ref.button) +
-                          (previous.imported ? tr("  (imported)") : tr("  (previous)")));
+      ref.button->setText(optionName(ref.button) + QStringLiteral("  ") +
+                          (previous.imported
+                               ? FomodLogger::installerText("(imported)")
+                               : FomodLogger::installerText("(previous)")));
     }
   }
   if (m_PreviousRefs.empty()) {
     return false;
   }
 
-  QString tip = previous.imported
-                    ? tr("Choose the options from the choices file you imported, on this "
-                         "page and the pages after it. Nothing is ticked until you press "
-                         "this.")
-                    : tr("Choose the options you picked the last time this mod was "
-                         "installed, on this page and the pages after it.");
+  QString tip =
+      previous.imported
+          ? FomodLogger::installerText(
+                "Choose the options from the choices file you imported, on this page and "
+                "the pages after it. Nothing is ticked until you press this.")
+          : FomodLogger::installerText(
+                "Choose the options you picked the last time this mod was installed, on "
+                "this page and the pages after it.");
   if (previous.completedAt.isValid()) {
     const QString when =
         QLocale().toString(previous.completedAt.toLocalTime(), QLocale::ShortFormat);
-    tip += QLatin1Char('\n') +
-           (previous.imported ? tr("Imported: %1") : tr("Last install: %1")).arg(when);
+    QString line = previous.imported
+                       ? FomodLogger::installerText("Imported: {when}")
+                       : FomodLogger::installerText("Last install: {when}");
+    tip += QLatin1Char('\n') + line.replace(QStringLiteral("{when}"), when);
   }
-  if (previous.imported) {
-    ui->previousBtn->setText(tr("Select imported"));
-  }
+  ui->previousBtn->setText(previous.imported
+                               ? FomodLogger::installerText("Select imported")
+                               : FomodLogger::installerText("Select previous"));
   ui->previousBtn->setToolTip(tip);
   ui->previousBtn->setVisible(true);
 
@@ -2249,5 +2287,240 @@ void FomodInstallerDialog::applyPreviousToPage(int page)
     }
   }
 
+  if (m_ReviewedPlan) {
+    // A page's options can turn out blocked or required only once it is shown.
+    QStringList left;
+    std::set<const QGroupBox*> missed;
+    for (const PreviousRef& ref : m_PreviousRefs) {
+      if (ref.page == page && ref.selected && !ref.button->isChecked()) {
+        left.append(optionName(ref.button));
+        missed.insert(ref.group);
+      }
+    }
+    for (const PreviousRef& ref : m_PreviousRefs) {
+      // A default that stayed ticked only because a pick beside it could not be
+      // made needs no line of its own.
+      if (ref.page == page && !ref.selected && ref.button->isChecked() &&
+          missed.count(ref.group) == 0) {
+        left.append(optionName(ref.button));
+      }
+    }
+    QString text;
+    if (!left.isEmpty()) {
+      text = FomodLogger::installerText(
+          "Not applied on this page (blocked or required by the installer, or the group "
+          "needs a choice): {names}");
+      text.replace(QStringLiteral("{names}"), left.join(QStringLiteral(", ")));
+    }
+    showNotice(text);
+  }
+
   updateNextbtnText();
+}
+
+void FomodInstallerDialog::showNotice(const QString& text)
+{
+  if (m_Notice == nullptr) {
+    if (text.isEmpty()) {
+      return;
+    }
+    m_Notice = new QLabel(this);
+    m_Notice->setObjectName(QStringLiteral("previousNotice"));
+    m_Notice->setWordWrap(true);
+    m_Notice->setTextFormat(Qt::PlainText);
+    // Above the row of buttons.
+    ui->verticalLayout->insertWidget(ui->verticalLayout->count() - 1, m_Notice);
+  }
+  m_Notice->setText(text);
+  m_Notice->setVisible(!text.isEmpty());
+}
+
+void FomodInstallerDialog::offerInstallSearch(
+    std::function<std::vector<FomodLogger::PreviousInstall>()> load,
+    const FomodLogger::PreviousQuery& query, bool offerNotice)
+{
+  if (m_SmallInstall) {
+    return;
+  }
+  m_LoadInstalls = std::move(load);
+  m_Query        = query;
+  ui->findPreviousBtn->setText(
+      FomodLogger::installerText("Find previous installation..."));
+  ui->findPreviousBtn->setVisible(true);
+  if (offerNotice) {
+    showNotice(FomodLogger::installerText(
+        "No earlier choices match this install. If you installed this mod before under "
+        "another name, use \"Find previous installation...\"."));
+  }
+  updateNextbtnText();
+}
+
+std::vector<FomodLogger::CurrentOption> FomodInstallerDialog::currentOptions(
+    const std::vector<OptionRef>& refs) const
+{
+  std::vector<FomodLogger::CurrentOption> options;
+  std::vector<const QGroupBox*> groups;
+  std::vector<FomodLogger::OptionKind> kinds;
+  const int shownPage = ui->stepsStack->currentIndex();
+  for (const OptionRef& ref : refs) {
+    FomodLogger::CurrentOption option;
+    option.path = ref.path;
+    auto group  = std::find(groups.begin(), groups.end(), ref.group);
+    if (group == groups.end()) {
+      groups.push_back(ref.group);
+      group = groups.end() - 1;
+    }
+    option.group = static_cast<int>(group - groups.begin());
+    const QLayout* const layout = ref.group->layout();
+    switch (layout->property("groupType").value<GroupType>()) {
+    case TYPE_SELECTATLEASTONE:
+      option.rule = FomodLogger::GroupRule::AtLeastOne;
+      break;
+    case TYPE_SELECTATMOSTONE:
+      option.rule = FomodLogger::GroupRule::AtMostOne;
+      break;
+    case TYPE_SELECTEXACTLYONE:
+      option.rule = FomodLogger::GroupRule::ExactlyOne;
+      break;
+    case TYPE_SELECTALL:
+      option.rule = FomodLogger::GroupRule::All;
+      break;
+    case TYPE_SELECTANY:
+      option.rule = FomodLogger::GroupRule::Any;
+      break;
+    }
+    option.shown                  = ref.page == shownPage;
+    FomodLogger::OptionKind kind = FomodLogger::OptionKind::Optional;
+    if (option.shown) {
+      option.ticked  = ref.button->isChecked();
+      option.blocked = !ref.button->isEnabled();
+    } else {
+      switch (getPluginDependencyType(
+          ref.page, ref.button->property("plugintypeinfo").value<PluginTypeInfo>())) {
+      case TYPE_REQUIRED:
+        kind = FomodLogger::OptionKind::Required;
+        break;
+      case TYPE_RECOMMENDED:
+        kind = FomodLogger::OptionKind::Recommended;
+        break;
+      case TYPE_OPTIONAL:
+        kind = FomodLogger::OptionKind::Optional;
+        break;
+      case TYPE_COULDBEUSABLE:
+        kind = FomodLogger::OptionKind::CouldBeUsable;
+        break;
+      case TYPE_NOTUSABLE:
+        kind = FomodLogger::OptionKind::NotUsable;
+        break;
+      }
+    }
+    kinds.push_back(kind);
+    options.push_back(std::move(option));
+  }
+
+  // Pages not shown yet: what the installer would tick there as things stand.
+  for (std::size_t first = 0, end = 0; first < options.size(); first = end) {
+    for (end = first + 1;
+         end < options.size() && options[end].group == options[first].group; ++end) {
+    }
+    if (options[first].shown) {
+      continue;
+    }
+    const std::vector<bool> ticks = FomodLogger::defaultTicks(
+        options[first].rule, {kinds.begin() + first, kinds.begin() + end});
+    for (std::size_t i = first; i < end; ++i) {
+      options[i].ticked = ticks[i - first];
+    }
+  }
+  return options;
+}
+
+void FomodInstallerDialog::on_findPreviousBtn_clicked()
+{
+  if (!m_LoadInstalls || ui->stepsStack->currentIndex() != 0) {
+    return;
+  }
+  try {
+    std::vector<FomodLogger::PreviousInstall> installs = m_LoadInstalls();
+    const std::vector<OptionRef> refs                  = collectOptions();
+    const std::vector<FomodLogger::CurrentOption> current = currentOptions(refs);
+    const auto ranked = FomodLogger::rankInstalls(installs, m_Query, current);
+
+    FindInstallDialog find(std::move(installs), ranked, this);
+    while (find.exec() == QDialog::Accepted) {
+      const FomodLogger::PreviousInstall* chosen = find.chosen();
+      if (chosen == nullptr) {
+        return;
+      }
+      ReviewChoicesDialog review(*chosen, current, this);
+      if (review.exec() == QDialog::Accepted) {
+        applyReviewedPlan(review.plan(), *chosen, current);
+        return;
+      }
+      // Cancelled: nothing was changed; back to the list.
+    }
+  } catch (const std::exception& e) {
+    qWarning("Modlist Companion could not show earlier installs: %s", e.what());
+  }
+}
+
+void FomodInstallerDialog::applyReviewedPlan(
+    const FomodLogger::Plan& plan, const FomodLogger::PreviousInstall& previous,
+    const std::vector<FomodLogger::CurrentOption>& current)
+{
+  if (!plan.problems.empty() || plan.choices.empty()) {
+    return;
+  }
+  const std::vector<OptionRef> refs = collectOptions();
+  for (const OptionRef& ref : refs) {
+    ref.button->setText(optionName(ref.button));
+  }
+  m_PreviousRefs.clear();
+  for (const FomodLogger::PlannedChoice& choice : plan.choices) {
+    const OptionRef& ref = refs.at(choice.target);
+    PreviousRef entry;
+    entry.button   = ref.button;
+    entry.group    = ref.group;
+    entry.page     = ref.page;
+    entry.selected = choice.picked;
+    m_PreviousRefs.push_back(entry);
+    if (choice.picked) {
+      ref.button->setText(optionName(ref.button) + QStringLiteral("  ") +
+                          (previous.imported
+                               ? FomodLogger::installerText("(imported)")
+                               : FomodLogger::installerText("(previous)")));
+    }
+  }
+  // An option left unticked last time has no review row unless the installer would
+  // tick it now. An earlier page's picks can change that, so in the groups being
+  // filled in, keep such exact matches unticked too.
+  if (!previous.imported && !previous.guessed) {
+    std::set<const QGroupBox*> filled;
+    for (const PreviousRef& entry : m_PreviousRefs) {
+      filled.insert(entry.group);
+    }
+    for (std::size_t i = 0; i < refs.size() && i < current.size(); ++i) {
+      const FomodLogger::PreviousOption* option = previous.find(refs[i].path);
+      if (current[i].ticked || filled.count(refs[i].group) == 0 || option == nullptr ||
+          option->selected || !option->stepVisible || !option->enabled) {
+        continue;
+      }
+      PreviousRef entry;
+      entry.button   = refs[i].button;
+      entry.group    = refs[i].group;
+      entry.page     = refs[i].page;
+      entry.selected = false;
+      m_PreviousRefs.push_back(entry);
+    }
+  }
+  m_PreviousActive = true;
+  m_ReviewedPlan   = true;
+  ui->previousBtn->setText(previous.imported
+                               ? FomodLogger::installerText("Select imported")
+                               : FomodLogger::installerText("Select previous"));
+  ui->previousBtn->setToolTip(FomodLogger::installerText(
+      "Choose the options you reviewed, on this page and the pages after it."));
+  ui->previousBtn->setVisible(true);
+  showNotice(QString());
+  applyPreviousToCurrentPage();
 }

@@ -42,7 +42,7 @@ In **My choices…**, choose an archive and select **Load options** to browse it
 - **Reinstall from a record.** Choose Reinstall on a current mod or a missed patch to open its saved download in MO2. You choose the installer options and, when MO2 offers it, whether to merge or replace. Keep your download archive for this to work.
 - **File lookup and comparison.** **More > Which option installed...?** can help identify an installer option associated with a file or plugin. **More > Compare choices...** compares installs, copies of a mod or two MO2 instances. Profile notes show where each mod is enabled.
 - **Exports you can keep.** Save an install guide as Markdown or HTML, a choices file, or recorded installs and reminders as JSON. The List history page separately exports list changes as Markdown or plain text.
-- **Languages.** Both editions include English, Russian, Simplified Chinese, Traditional Chinese, Spanish, Brazilian Portuguese, German, Italian, Japanese and Korean. Choose your language in MO2 Settings > General > Language, then restart MO2. The six new translations and both Chinese translations are awaiting native-speaker review. If MO2 has no language set or its settings file is missing, Companion checks your system language. An unreadable settings file or an unsupported language gives English. Logs, exports and the standard edition’s native installer stay in English. Mod names and installer options keep their original wording.
+- **Languages.** Both editions include English, Russian, Simplified Chinese, Traditional Chinese, Spanish, Brazilian Portuguese, German, Italian, Japanese and Korean. Choose your language in MO2 Settings > General > Language, then restart MO2. The six new translations and both Chinese translations are awaiting native-speaker review. If MO2 has no language set or its settings file is missing, Companion checks your system language. An unreadable settings file or an unsupported language gives English. Logs and exports stay in English. In the standard edition’s installer, the usual buttons follow MO2’s own translations, and the buttons and screens Modlist Companion adds are translated too. Mod names and installer options keep their original wording.
 
 The conflict review is a guide to selected records and fields, not a complete conflict check. A shared record or cell does not necessarily mean there is a problem, and matching values do not prove a load order is safe. If an active plugin cannot be checked, select it to see why. You can still compare the readable plugins, but the incomplete results cannot tell you which plugin wins. Check the file and MO2 warnings, then choose **Scan again**. Review the details before changing your load order or removing a mod. Installer links can be reconstructed or possible matches, and an archive name does not prove its contents are unchanged.
 
@@ -50,6 +50,16 @@ The conflict review is a guide to selected records and fields, not a complete co
 
 <p align="center"><img alt="Comparison of two copies of a mod, showing different texture resolution, normal-map and snow-cap choices; example data" src="https://sayngwyn.com/img/page/modlist-companion/compare-choices-1-1-0.png"></p>
 
+
+## Look up an earlier install
+
+In Companion, right-click a recorded installer and choose **Find previous installation…**. Search by mod name, version or archive, then pick an earlier install to compare the choices. The list comes from this MO2 instance. Comparing records leaves the mod and its history alone.
+
+In Plus, use the comparison as a reference and make your selections in FOMOD Plus. Companion can’t apply the choices to that installer.
+
+## ESP and SkyPatcher options
+
+Some installers offer a SkyPatcher file in place of an ESP patch. Companion checks the installer’s explanation and the files involved before it clears a suggestion. If it can’t tell whether one option covers the other, check **Uncertain matches** and the mod author’s instructions. Some options replace only part of a patch. Records made before 1.4.0 don’t include option descriptions. Reinstalling the mod lets Companion record them.
 
 ## Install
 
@@ -151,3 +161,5 @@ The combined release uses GNU GPL version 3 only. Upstream MO2 files retain thei
 The sayngwyn skull mark is © sayngwyn, all rights reserved. It is not covered by this project's GPL-3.0 license and is included only for this program's window. Forks must remove or replace it. The Sayngwyn Serif font is under the SIL Open Font License 1.1 (`OFL.txt` beside it).
 
 FOMOD Plus is a separate project by its own author. This edition reads its saved data and contains none of its code.
+
+The code's license doesn't cover the sayngwyn skull mark or page art. Existing permissions still apply.

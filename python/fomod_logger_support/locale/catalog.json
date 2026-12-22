@@ -1,12 +1,29 @@
 {
  "about": "Every English text of Modlist Companion's window and MO2 messages, for translators. Key: source (plus context when given). Keep every {placeholder}; plural entries (with 'plural') need the forms one, few and many in Russian. Translations go in locale/<language>.json. Rebuild with python -B tests/python/i18n_catalog.py.",
- "count": 797,
+ "count": 881,
  "messages": [
   {
    "source": " and ",
    "context": "between two clauses",
    "where": [
-    "fomod_logger_support/viewer/window.py:1879 (LoggerWindow._why): names = tr(\" and \", \"between two clauses\").join(switched_off(entry) for entry in off)"
+    "fomod_logger_support/viewer/window.py:1883 (LoggerWindow._why): names = tr(\" and \", \"between two clauses\").join(switched_off(entry) for entry in off)"
+   ]
+  },
+  {
+   "source": "\"{group}\" needs at least one option.",
+   "context": "installer",
+   "placeholders": [
+    "{group}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:9 (module): N_(\"\\\"{group}\\\" needs at least one option.\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "(imported)",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:10 (module): N_(\"(imported)\", \"installer\"),"
    ]
   },
   {
@@ -42,13 +59,20 @@
     "{path}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1604 (LoggerWindow._fill_files): text = trf(\"(outside the mod folder) {path}\", path=entry.get(\"destination\", \"\"))"
+    "fomod_logger_support/viewer/window.py:1608 (LoggerWindow._fill_files): text = trf(\"(outside the mod folder) {path}\", path=entry.get(\"destination\", \"\"))"
+   ]
+  },
+  {
+   "source": "(previous)",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:11 (module): N_(\"(previous)\", \"installer\"),"
    ]
   },
   {
    "source": "(the mod folder)",
    "where": [
-    "fomod_logger_support/viewer/window.py:1606 (LoggerWindow._fill_files): text = (resolved + \"/…\") if folder and resolved else tr(\"(the mod folder)\") + \"/…\" if folder else resolved"
+    "fomod_logger_support/viewer/window.py:1610 (LoggerWindow._fill_files): text = (resolved + \"/…\") if folder and resolved else tr(\"(the mod folder)\") + \"/…\" if folder else resolved"
    ]
   },
   {
@@ -65,7 +89,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1246 (LoggerWindow._render_tree): status.append(trn(added, \"+{n} new\", \"+{n} new\", \"new options\") if added"
+    "fomod_logger_support/viewer/window.py:1250 (LoggerWindow._render_tree): status.append(trn(added, \"+{n} new\", \"+{n} new\", \"new options\") if added"
    ]
   },
   {
@@ -99,6 +123,13 @@
    ],
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:606 (CompareDialog._option_item): item.setToolTip(0, trf(\"A calls it “{a}”, B calls it “{b}”.\", a=option[\"name_a\"], b=option[\"name_b\"]))"
+   ]
+  },
+  {
+   "source": "A choice points to an option that is not there.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:12 (module): N_(\"A choice points to an option that is not there.\", \"installer\"),"
    ]
   },
   {
@@ -152,19 +183,19 @@
   {
    "source": "All files (*)",
    "where": [
-    "fomod_logger_support/viewer/window.py:2626 (LoggerWindow.import_choices_file): tr(\"Modlist Companion choices (*.json)\") + \";;\" + tr(\"All files (*)\"))"
+    "fomod_logger_support/viewer/window.py:2648 (LoggerWindow.import_choices_file): tr(\"Modlist Companion choices (*.json)\") + \";;\" + tr(\"All files (*)\"))"
    ]
   },
   {
    "source": "All instances",
    "where": [
-    "fomod_logger_support/viewer/window.py:1190 (LoggerWindow._render_instances): for instance_id, label in [(\"\", tr(\"All instances\"))] + instances:"
+    "fomod_logger_support/viewer/window.py:1194 (LoggerWindow._render_instances): for instance_id, label in [(\"\", tr(\"All instances\"))] + instances:"
    ]
   },
   {
    "source": "All options",
    "where": [
-    "fomod_logger_support/viewer/window.py:572 (LoggerWindow._build): choices = ((\"all\", tr(\"All options\")), (\"picked\", tr(\"Picked\", \"a filter: options you picked\")),"
+    "fomod_logger_support/viewer/window.py:574 (LoggerWindow._build): choices = ((\"all\", tr(\"All options\")), (\"picked\", tr(\"Picked\", \"a filter: options you picked\")),"
    ]
   },
   {
@@ -215,7 +246,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1942 (LoggerWindow._changes_card): lines.append((trn(len(patches) - _CHANGE_PATCH_LINES, \"and {n} more new patch option\","
+    "fomod_logger_support/viewer/window.py:1946 (LoggerWindow._changes_card): lines.append((trn(len(patches) - _CHANGE_PATCH_LINES, \"and {n} more new patch option\","
    ]
   },
   {
@@ -225,9 +256,24 @@
    ]
   },
   {
+   "source": "Apply choices",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:13 (module): N_(\"Apply choices\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Archive",
    "where": [
-    "fomod_logger_support/viewer/compare_dialog.py:510 (CompareDialog._fill_plain): self._fact_row(item, tr(\"Archive\"), plain[\"archive\"][0] or none, plain[\"archive\"][1] or none,"
+    "fomod_logger_support/viewer/compare_dialog.py:510 (CompareDialog._fill_plain): self._fact_row(item, tr(\"Archive\"), plain[\"archive\"][0] or none, plain[\"archive\"][1] or none,",
+    "fomod_logger_support/viewer/saved_dialog.py:79 (PreviousInstallDialog.__init__): self.table = _table([tr(\"Mod\", \"the label before a picker of mods\"), tr(\"Version\"), tr(\"Archive\"),"
+   ]
+  },
+  {
+   "source": "Archive",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:14 (module): N_(\"Archive\", \"installer\"),"
    ]
   },
   {
@@ -273,7 +319,7 @@
   {
    "source": "Automatic install",
    "where": [
-    "fomod_logger_support/core/missed_patches.py:496 (item_label): return trf(\"Automatic install\")"
+    "fomod_logger_support/core/missed_patches.py:543 (item_label): return trf(\"Automatic install\")"
    ]
   },
   {
@@ -291,13 +337,19 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/core/missed_patches.py:494 (item_label): return trf(\"Automatic patch for {mods}\", mods=\", \".join(item.get(\"needs\") or []))"
+    "fomod_logger_support/core/missed_patches.py:541 (item_label): return trf(\"Automatic patch for {mods}\", mods=\", \".join(item.get(\"needs\") or []))"
    ]
   },
   {
    "source": "B's installer offers this option; A's does not.",
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:610 (CompareDialog._option_item): item.setToolTip(0, tr(\"B's installer offers this option; A's does not.\"))"
+   ]
+  },
+  {
+   "source": "Back to the list",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:103 (PreviousInstallDialog.__init__): self.back_button = QPushButton(tr(\"Back to the list\"))"
    ]
   },
   {
@@ -309,7 +361,7 @@
   {
    "source": "Both editions of Modlist Companion are enabled: this one (for FOMOD Plus) and the full edition with its own installer. Keep one and disable the other in Mod Organizer's plugin settings; when you use FOMOD Plus, keep this one.",
    "where": [
-    "fomod_logger_plus_plugin.py:356 (FomodLoggerPlusPlugin._refresh_conflicts): tr(\"Both editions of Modlist Companion are enabled: this one (for FOMOD Plus) and the full edition with \""
+    "fomod_logger_plus_plugin.py:359 (FomodLoggerPlusPlugin._refresh_conflicts): tr(\"Both editions of Modlist Companion are enabled: this one (for FOMOD Plus) and the full edition with \""
    ]
   },
   {
@@ -321,7 +373,7 @@
   {
    "source": "By name",
    "where": [
-    "fomod_logger_support/viewer/window.py:594 (LoggerWindow._build): for value, label in ((\"newest\", tr(\"Newest first\")), (\"oldest\", tr(\"Oldest first\")), (\"name\", tr(\"By name\"))):"
+    "fomod_logger_support/viewer/window.py:596 (LoggerWindow._build): for value, label in ((\"newest\", tr(\"Newest first\")), (\"oldest\", tr(\"Oldest first\")), (\"name\", tr(\"By name\"))):"
    ]
   },
   {
@@ -330,13 +382,13 @@
     "{name}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1544 (LoggerWindow._option_item): item.setToolTip(0, trf(\"Called “{name}” in the previous install.\", name=renamed[\"old_name\"]))"
+    "fomod_logger_support/viewer/window.py:1548 (LoggerWindow._option_item): item.setToolTip(0, trf(\"Called “{name}” in the previous install.\", name=renamed[\"old_name\"]))"
    ]
   },
   {
    "source": "can't load: missing master",
    "where": [
-    "fomod_logger_support/viewer/window.py:1522 (LoggerWindow._option_item): status.append(\"● \" + tr(\"can't load: missing master\"))"
+    "fomod_logger_support/viewer/window.py:1526 (LoggerWindow._option_item): status.append(\"● \" + tr(\"can't load: missing master\"))"
    ]
   },
   {
@@ -351,6 +403,13 @@
    "where": [
     "fomod_logger_support/viewer/scan_dialog.py:55 (ScanDialog.__init__): self.button = QPushButton(tr(\"Cancel\", \"a button: stop the scan\"))",
     "fomod_logger_support/viewer/scan_dialog.py:69 (ScanDialog.begin): self.button.setText(tr(\"Cancel\", \"a button: stop the scan\"))"
+   ]
+  },
+  {
+   "source": "Cancel",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:15 (module): N_(\"Cancel\", \"installer\"),"
    ]
   },
   {
@@ -377,7 +436,7 @@
   {
    "source": "Changed installers",
    "where": [
-    "fomod_logger_support/viewer/window.py:696 (LoggerWindow._build): tr(\"Changed installers\"),"
+    "fomod_logger_support/viewer/window.py:698 (LoggerWindow._build): tr(\"Changed installers\"),"
    ]
   },
   {
@@ -413,7 +472,7 @@
   {
    "source": "Check for duplicate patches…",
    "where": [
-    "fomod_logger_support/viewer/window.py:2032 (LoggerWindow._render_cross_patches): button = QPushButton(tr(\"Check for duplicate patches…\"))"
+    "fomod_logger_support/viewer/window.py:2036 (LoggerWindow._render_cross_patches): button = QPushButton(tr(\"Check for duplicate patches…\"))"
    ]
   },
   {
@@ -425,7 +484,7 @@
   {
    "source": "Check installed plugins or compare options offered by several installers.",
    "where": [
-    "fomod_logger_support/viewer/window.py:700 (LoggerWindow._build): tr(\"Cross-patches\"), tr(\"Check installed plugins or compare options offered by several installers.\"), \"cross\")"
+    "fomod_logger_support/viewer/window.py:702 (LoggerWindow._build): tr(\"Cross-patches\"), tr(\"Check installed plugins or compare options offered by several installers.\"), \"cross\")"
    ]
   },
   {
@@ -479,6 +538,26 @@
    ]
   },
   {
+   "source": "Choices",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:80 (PreviousInstallDialog.__init__): tr(\"Installed\"), tr(\"Choices\")], \"previousInstalls\")"
+   ]
+  },
+  {
+   "source": "Choices",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:16 (module): N_(\"Choices\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Choices are applied page by page. Anything the installer hides, blocks or requires stays as the installer decides.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:17 (module): N_(\"Choices are applied page by page. Anything the installer hides, blocks or requires stays as the installer decides.\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Choose an archive",
    "where": [
     "fomod_logger_support/viewer/personal_dialog.py:125 (PersonalDialog._choose_archive): path, _ = QFileDialog.getOpenFileName(self, tr(\"Choose an archive\"), str(self.archive_path or \"\"), tr(\"Archives (*.zip *.7z *.rar);;All files (*)\"))"
@@ -503,6 +582,27 @@
    ]
   },
   {
+   "source": "Choose the options from the choices file you imported, on this page and the pages after it. Nothing is ticked until you press this.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:18 (module): N_(\"Choose the options from the choices file you imported, on this page and the pages after it. Nothing is ticked until you press this.\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Choose the options you picked the last time this mod was installed, on this page and the pages after it.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:19 (module): N_(\"Choose the options you picked the last time this mod was installed, on this page and the pages after it.\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Choose the options you reviewed, on this page and the pages after it.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:20 (module): N_(\"Choose the options you reviewed, on this page and the pages after it.\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Class",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:536 (DuplicateDialog._records): 'RNAM': tr('Race'), 'TPLT': tr('Template'), 'CNAM': tr('Class'), 'VTCK': tr('Voice type'),"
@@ -511,7 +611,7 @@
   {
    "source": "Click to show every option, not only the matches",
    "where": [
-    "fomod_logger_support/viewer/window.py:1377 (LoggerWindow._populate): more.setToolTip(0, tr(\"Click to show every option, not only the matches\"))"
+    "fomod_logger_support/viewer/window.py:1381 (LoggerWindow._populate): more.setToolTip(0, tr(\"Click to show every option, not only the matches\"))"
    ]
   },
   {
@@ -526,6 +626,7 @@
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:163 (CompareDialog.__init__): close.setText(tr(\"Close\", \"a button\"))     # other languages when MO2 loads its translations)",
     "fomod_logger_support/viewer/origin_dialog.py:69 (FileOriginDialog.__init__): close.setText(tr(\"Close\", \"a button\"))     # other languages when MO2 loads its translations)",
+    "fomod_logger_support/viewer/saved_dialog.py:112 (PreviousInstallDialog.__init__): close.setText(tr(\"Close\", \"a button\"))",
     "fomod_logger_support/viewer/scan_dialog.py:76 (ScanDialog.begin): self.button.setText(tr(\"Close\", \"a button\"))",
     "fomod_logger_support/viewer/scan_dialog.py:108 (ScanDialog._done): self.button.setText(tr(\"Close\", \"a button\"))"
    ]
@@ -539,7 +640,7 @@
   {
    "source": "Collapse all",
    "where": [
-    "fomod_logger_support/viewer/window.py:2774 (LoggerWindow._update_toggle_label): self.toggle_all.setText(tr(\"Collapse all\") if tops and all(item.isExpanded() for item in tops)"
+    "fomod_logger_support/viewer/window.py:2798 (LoggerWindow._update_toggle_label): self.toggle_all.setText(tr(\"Collapse all\") if tops and all(item.isExpanded() for item in tops)"
    ]
   },
   {
@@ -551,7 +652,7 @@
   {
    "source": "Companion saw this mod's folder, not an installer's choices: the plugins and files below are what it found. The version and archive are on the row.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1388 (LoggerWindow._populate_plain): + tr(\"Companion saw this mod's folder, not an installer's choices: the plugins and files \""
+    "fomod_logger_support/viewer/window.py:1392 (LoggerWindow._populate_plain): + tr(\"Companion saw this mod's folder, not an installer's choices: the plugins and files \""
    ]
   },
   {
@@ -570,7 +671,7 @@
   {
    "source": "Compare choices…",
    "where": [
-    "fomod_logger_support/viewer/window.py:845 (LoggerWindow._more_button): menu.addAction(tr(\"Compare choices…\"), self.compare_choices)"
+    "fomod_logger_support/viewer/window.py:849 (LoggerWindow._more_button): menu.addAction(tr(\"Compare choices…\"), self.compare_choices)"
    ]
   },
   {
@@ -616,6 +717,13 @@
    ]
   },
   {
+   "source": "Confirm changed choices",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:21 (module): N_(\"Confirm changed choices\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Copies of",
    "context": "the label before a picker of mod copies",
    "where": [
@@ -637,7 +745,7 @@
   {
    "source": "Couldn't change visibility",
    "where": [
-    "fomod_logger_support/viewer/window.py:2346 (LoggerWindow.set_hidden): self._write(lambda store: store.set_hidden(event_id, hidden), tr(\"Couldn't change visibility\"))"
+    "fomod_logger_support/viewer/window.py:2350 (LoggerWindow.set_hidden): self._write(lambda store: store.set_hidden(event_id, hidden), tr(\"Couldn't change visibility\"))"
    ]
   },
   {
@@ -647,8 +755,8 @@
    ],
    "where": [
     "fomod_logger_support/viewer/history_view.py:564 (HistoryView.export): window._tell(\"warning\", trf(\"Couldn't export: {error}\", error=error))",
-    "fomod_logger_support/viewer/window.py:2360 (LoggerWindow.export_history): QMessageBox.warning(self, \"Modlist Companion\", trf(\"Couldn't export: {error}\", error=error))",
-    "fomod_logger_support/viewer/window.py:2580 (LoggerWindow._export): self._tell(\"warning\", trf(\"Couldn't export: {error}\", error=error))"
+    "fomod_logger_support/viewer/window.py:2364 (LoggerWindow.export_history): QMessageBox.warning(self, \"Modlist Companion\", trf(\"Couldn't export: {error}\", error=error))",
+    "fomod_logger_support/viewer/window.py:2602 (LoggerWindow._export): self._tell(\"warning\", trf(\"Couldn't export: {error}\", error=error))"
    ]
   },
   {
@@ -657,7 +765,7 @@
     "{error}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2641 (LoggerWindow.import_choices_file): if isinstance(error, ChoicesFileError) else trf(\"Couldn't import that file: {error}\", error=error))"
+    "fomod_logger_support/viewer/window.py:2663 (LoggerWindow.import_choices_file): if isinstance(error, ChoicesFileError) else trf(\"Couldn't import that file: {error}\", error=error))"
    ]
   },
   {
@@ -666,7 +774,7 @@
     "{error}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2640 (LoggerWindow.import_choices_file): self._tell(\"warning\", trf(\"Couldn't import that file: {error}.\", error=error)"
+    "fomod_logger_support/viewer/window.py:2662 (LoggerWindow.import_choices_file): self._tell(\"warning\", trf(\"Couldn't import that file: {error}.\", error=error)"
    ]
   },
   {
@@ -675,7 +783,7 @@
     "{error}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2441 (LoggerWindow.scan_existing): self._tell(\"warning\", trf(\"Couldn't look for mods to scan: {error}\", error=error))"
+    "fomod_logger_support/viewer/window.py:2445 (LoggerWindow.scan_existing): self._tell(\"warning\", trf(\"Couldn't look for mods to scan: {error}\", error=error))"
    ]
   },
   {
@@ -690,7 +798,7 @@
   {
    "source": "Couldn't open the installer in MO2.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2158 (LoggerWindow._start_reinstall): if result == \"archive\" else tr(\"Couldn't open the installer in MO2.\"))"
+    "fomod_logger_support/viewer/window.py:2162 (LoggerWindow._start_reinstall): if result == \"archive\" else tr(\"Couldn't open the installer in MO2.\"))"
    ]
   },
   {
@@ -715,7 +823,7 @@
    ],
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:535 (CompareDialog._fill_plain): QTreeWidgetItem(row, [trf(\"Couldn't read the files ({error})\", error=error)])",
-    "fomod_logger_support/viewer/window.py:1624 (LoggerWindow._fill_plain_files): QTreeWidgetItem(holder, [trf(\"Couldn't read the files ({error})\", error=error)])"
+    "fomod_logger_support/viewer/window.py:1628 (LoggerWindow._fill_plain_files): QTreeWidgetItem(holder, [trf(\"Couldn't read the files ({error})\", error=error)])"
    ]
   },
   {
@@ -733,7 +841,7 @@
     "{error}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1105 (LoggerWindow._render): self.error_label.setText(trf(\"Couldn't read the Modlist Companion database ({error}).\","
+    "fomod_logger_support/viewer/window.py:1109 (LoggerWindow._render): self.error_label.setText(trf(\"Couldn't read the Modlist Companion database ({error}).\","
    ]
   },
   {
@@ -742,25 +850,25 @@
     "{error}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2670 (LoggerWindow.remove_imported_choices): self._tell(\"warning\", trf(\"Couldn't remove the imported choices: {error}\", error=error))"
+    "fomod_logger_support/viewer/window.py:2692 (LoggerWindow.remove_imported_choices): self._tell(\"warning\", trf(\"Couldn't remove the imported choices: {error}\", error=error))"
    ]
   },
   {
    "source": "Couldn't remove the reminder",
    "where": [
-    "fomod_logger_support/viewer/window.py:2323 (LoggerWindow.apply_reminder): tr(\"Couldn't remove the reminder\"))"
+    "fomod_logger_support/viewer/window.py:2327 (LoggerWindow.apply_reminder): tr(\"Couldn't remove the reminder\"))"
    ]
   },
   {
    "source": "Couldn't save that",
    "where": [
-    "fomod_logger_support/viewer/window.py:2343 (LoggerWindow.set_changes_seen): self._write(lambda store: store.set_changes_seen(event_id, seen), tr(\"Couldn't save that\"))"
+    "fomod_logger_support/viewer/window.py:2347 (LoggerWindow.set_changes_seen): self._write(lambda store: store.set_changes_seen(event_id, seen), tr(\"Couldn't save that\"))"
    ]
   },
   {
    "source": "Couldn't save the reminder",
    "where": [
-    "fomod_logger_support/viewer/window.py:2327 (LoggerWindow.apply_reminder): tr(\"Couldn't save the reminder\"))"
+    "fomod_logger_support/viewer/window.py:2331 (LoggerWindow.apply_reminder): tr(\"Couldn't save the reminder\"))"
    ]
   },
   {
@@ -775,13 +883,26 @@
   {
    "source": "Couldn’t open My choices. Check that the mod’s record is still available.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2226 (LoggerWindow.edit_personal): self._tell(\"warning\", tr(\"Couldn’t open My choices. Check that the mod’s record is still available.\"))"
+    "fomod_logger_support/viewer/window.py:2230 (LoggerWindow.edit_personal): self._tell(\"warning\", tr(\"Couldn’t open My choices. Check that the mod’s record is still available.\"))"
    ]
   },
   {
    "source": "Cross-patches",
    "where": [
-    "fomod_logger_support/viewer/window.py:700 (LoggerWindow._build): tr(\"Cross-patches\"), tr(\"Check installed plugins or compare options offered by several installers.\"), \"cross\")"
+    "fomod_logger_support/viewer/window.py:702 (LoggerWindow._build): tr(\"Cross-patches\"), tr(\"Check installed plugins or compare options offered by several installers.\"), \"cross\")"
+   ]
+  },
+  {
+   "source": "Current choice",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:92 (PreviousInstallDialog.__init__): self.tree = _table([tr(\"Page · group · option\"), tr(\"Previous choice\"), tr(\"Current choice\"),"
+   ]
+  },
+  {
+   "source": "Current choice",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:22 (module): N_(\"Current choice\", \"installer\"),"
    ]
   },
   {
@@ -852,27 +973,27 @@
   {
    "source": "Dismissed",
    "where": [
-    "fomod_logger_support/viewer/window.py:378 (ReminderDialog.__init__): (\"dismissed\", tr(\"Dismissed\"))):"
+    "fomod_logger_support/viewer/window.py:379 (ReminderDialog.__init__): (\"dismissed\", tr(\"Dismissed\"))):"
    ]
   },
   {
    "source": "Don't show again",
    "where": [
-    "fomod_logger_support/viewer/window.py:630 (LoggerWindow._build): self.scan_hint_never = _named(QPushButton(tr(\"Don't show again\")), \"action\")"
+    "fomod_logger_support/viewer/window.py:632 (LoggerWindow._build): self.scan_hint_never = _named(QPushButton(tr(\"Don't show again\")), \"action\")"
    ]
   },
   {
    "source": "Done",
    "context": "a card button: the reminder is done",
    "where": [
-    "fomod_logger_support/viewer/window.py:2000 (LoggerWindow._review_card): actions.append((tr(\"Done\", \"a card button: the reminder is done\"),"
+    "fomod_logger_support/viewer/window.py:2004 (LoggerWindow._review_card): actions.append((tr(\"Done\", \"a card button: the reminder is done\"),"
    ]
   },
   {
    "source": "Done",
    "context": "a reminder's state",
    "where": [
-    "fomod_logger_support/viewer/window.py:377 (ReminderDialog.__init__): for value, label in ((\"pending\", tr(\"To do\")), (\"resolved\", tr(\"Done\", \"a reminder's state\")),"
+    "fomod_logger_support/viewer/window.py:378 (ReminderDialog.__init__): for value, label in ((\"pending\", tr(\"To do\")), (\"resolved\", tr(\"Done\", \"a reminder's state\")),"
    ]
   },
   {
@@ -883,7 +1004,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2020 (LoggerWindow._render_reviews): trn(len(closed), \"Done or dismissed ({n})\", \"Done or dismissed ({n})\", \"reminders\"),"
+    "fomod_logger_support/viewer/window.py:2024 (LoggerWindow._render_reviews): trn(len(closed), \"Done or dismissed ({n})\", \"Done or dismissed ({n})\", \"reminders\"),"
    ]
   },
   {
@@ -916,18 +1037,27 @@
    ]
   },
   {
+   "source": "Earlier installs in this MO2 instance, best guesses for “{mod}” first. Pick one.",
+   "placeholders": [
+    "{mod}"
+   ],
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:151 (PreviousInstallDialog.reload): self.heading.setText(trf(\"Earlier installs in this MO2 instance, best guesses for “{mod}” first. \""
+   ]
+  },
+  {
    "source": "Edit",
    "context": "a card button: edit the reminder",
    "where": [
-    "fomod_logger_support/viewer/window.py:2004 (LoggerWindow._review_card): actions.append((tr(\"Edit\", \"a card button: edit the reminder\"),"
+    "fomod_logger_support/viewer/window.py:2008 (LoggerWindow._review_card): actions.append((tr(\"Edit\", \"a card button: edit the reminder\"),"
    ]
   },
   {
    "source": "Edit reminder",
    "where": [
-    "fomod_logger_support/viewer/window.py:367 (ReminderDialog.__init__): self.setWindowTitle(tr(\"Edit reminder\") if existing else tr(\"Remind me\", \"a dialog title\"))",
-    "fomod_logger_support/viewer/window.py:1926 (LoggerWindow._missed_card): actions.append((tr(\"Edit reminder\"),",
-    "fomod_logger_support/viewer/window.py:2696 (LoggerWindow._context_menu): label = (tr(\"Edit reminder\") if reminder else"
+    "fomod_logger_support/viewer/window.py:368 (ReminderDialog.__init__): self.setWindowTitle(tr(\"Edit reminder\") if existing else tr(\"Remind me\", \"a dialog title\"))",
+    "fomod_logger_support/viewer/window.py:1930 (LoggerWindow._missed_card): actions.append((tr(\"Edit reminder\"),",
+    "fomod_logger_support/viewer/window.py:2718 (LoggerWindow._context_menu): label = (tr(\"Edit reminder\") if reminder else"
    ]
   },
   {
@@ -949,13 +1079,13 @@
     "{profiles}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1288 (LoggerWindow._render_tree): details.append(trf(\"Enabled in profiles: {profiles}\", profiles=\", \".join(in_profiles)) if in_profiles"
+    "fomod_logger_support/viewer/window.py:1292 (LoggerWindow._render_tree): details.append(trf(\"Enabled in profiles: {profiles}\", profiles=\", \".join(in_profiles)) if in_profiles"
    ]
   },
   {
    "source": "Every FOMOD and plain install, with what you picked",
    "where": [
-    "fomod_logger_support/viewer/window.py:732 (LoggerWindow._page_switch): button.setToolTip(tr(\"Every FOMOD and plain install, with what you picked\") if value == \"installers\" else"
+    "fomod_logger_support/viewer/window.py:734 (LoggerWindow._page_switch): button.setToolTip(tr(\"Every FOMOD and plain install, with what you picked\") if value == \"installers\" else"
    ]
   },
   {
@@ -968,7 +1098,7 @@
    "source": "Every mod in your list already has a record here.",
    "where": [
     "fomod_logger_support/scan.py:43 (ScanSummary.message): return trf(\"Every mod in your list already has a record here.\")",
-    "fomod_logger_support/viewer/window.py:2444 (LoggerWindow.scan_existing): self._tell(\"information\", tr(\"Every mod in your list already has a record here.\"))"
+    "fomod_logger_support/viewer/window.py:2448 (LoggerWindow.scan_existing): self._tell(\"information\", tr(\"Every mod in your list already has a record here.\"))"
    ]
   },
   {
@@ -976,6 +1106,19 @@
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:418 (CompareDialog._render): self._message(tr(\"Everything is identical. Turn on “Show identical” to list it.\"))",
     "fomod_logger_support/viewer/compare_dialog.py:582 (CompareDialog._fill_mod): self._message_under(item, tr(\"Everything is identical. Turn on “Show identical” to list it.\"))"
+   ]
+  },
+  {
+   "source": "Exact match",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:19 (module): _STATUS = {sc.EXACT: N_(\"Exact match\"), sc.RENAMED: N_(\"Possible rename\"), sc.GONE: N_(\"No longer available\"),"
+   ]
+  },
+  {
+   "source": "Exact match",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:23 (module): N_(\"Exact match\", \"installer\"),"
    ]
   },
   {
@@ -1005,39 +1148,39 @@
   {
    "source": "Expand all",
    "where": [
-    "fomod_logger_support/viewer/window.py:598 (LoggerWindow._build): self.toggle_all = _named(QPushButton(tr(\"Expand all\")), \"tool\")",
-    "fomod_logger_support/viewer/window.py:2775 (LoggerWindow._update_toggle_label): else tr(\"Expand all\"))"
+    "fomod_logger_support/viewer/window.py:600 (LoggerWindow._build): self.toggle_all = _named(QPushButton(tr(\"Expand all\")), \"tool\")",
+    "fomod_logger_support/viewer/window.py:2799 (LoggerWindow._update_toggle_label): else tr(\"Expand all\"))"
    ]
   },
   {
    "source": "Export choices file",
    "where": [
-    "fomod_logger_support/viewer/window.py:2569 (LoggerWindow._export): title = tr(\"Export install guide\") if what == \"guide\" else tr(\"Export choices file\")"
+    "fomod_logger_support/viewer/window.py:2591 (LoggerWindow._export): title = tr(\"Export install guide\") if what == \"guide\" else tr(\"Export choices file\")"
    ]
   },
   {
    "source": "Export choices file…",
    "where": [
-    "fomod_logger_support/viewer/window.py:850 (LoggerWindow._more_button): menu.addAction(tr(\"Export choices file…\"), self.export_choices_file)"
+    "fomod_logger_support/viewer/window.py:854 (LoggerWindow._more_button): menu.addAction(tr(\"Export choices file…\"), self.export_choices_file)"
    ]
   },
   {
    "source": "Export history…",
    "where": [
     "fomod_logger_support/viewer/history_view.py:118 (HistoryView._build): self.export_button = QPushButton(tr(\"Export history…\"))",
-    "fomod_logger_support/viewer/window.py:851 (LoggerWindow._more_button): menu.addAction(tr(\"Export history…\"), self.export_history)"
+    "fomod_logger_support/viewer/window.py:855 (LoggerWindow._more_button): menu.addAction(tr(\"Export history…\"), self.export_history)"
    ]
   },
   {
    "source": "Export install guide",
    "where": [
-    "fomod_logger_support/viewer/window.py:2569 (LoggerWindow._export): title = tr(\"Export install guide\") if what == \"guide\" else tr(\"Export choices file\")"
+    "fomod_logger_support/viewer/window.py:2591 (LoggerWindow._export): title = tr(\"Export install guide\") if what == \"guide\" else tr(\"Export choices file\")"
    ]
   },
   {
    "source": "Export install guide…",
    "where": [
-    "fomod_logger_support/viewer/window.py:849 (LoggerWindow._more_button): menu.addAction(tr(\"Export install guide…\"), self.export_install_guide)"
+    "fomod_logger_support/viewer/window.py:853 (LoggerWindow._more_button): menu.addAction(tr(\"Export install guide…\"), self.export_install_guide)"
    ]
   },
   {
@@ -1049,13 +1192,13 @@
   {
    "source": "Export list history…",
    "where": [
-    "fomod_logger_support/viewer/window.py:852 (LoggerWindow._more_button): menu.addAction(tr(\"Export list history…\"), self._export_list_history)"
+    "fomod_logger_support/viewer/window.py:856 (LoggerWindow._more_button): menu.addAction(tr(\"Export list history…\"), self._export_list_history)"
    ]
   },
   {
    "source": "Export Modlist Companion history",
    "where": [
-    "fomod_logger_support/viewer/window.py:2350 (LoggerWindow.export_history): path, _filter = QFileDialog.getSaveFileName(self, tr(\"Export Modlist Companion history\"),"
+    "fomod_logger_support/viewer/window.py:2354 (LoggerWindow.export_history): path, _filter = QFileDialog.getSaveFileName(self, tr(\"Export Modlist Companion history\"),"
    ]
   },
   {
@@ -1108,8 +1251,8 @@
     "{more}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1399 (LoggerWindow._populate_plain): holder = QTreeWidgetItem(item, [trf(\"Files ({count:,}{more})\", count=count, more=more)])",
-    "fomod_logger_support/viewer/window.py:1575 (LoggerWindow._option_item): holder = QTreeWidgetItem(item, [trf(\"Files ({count:,}{more})\", count=len(files), more=more)])"
+    "fomod_logger_support/viewer/window.py:1403 (LoggerWindow._populate_plain): holder = QTreeWidgetItem(item, [trf(\"Files ({count:,}{more})\", count=count, more=more)])",
+    "fomod_logger_support/viewer/window.py:1579 (LoggerWindow._option_item): holder = QTreeWidgetItem(item, [trf(\"Files ({count:,}{more})\", count=len(files), more=more)])"
    ]
   },
   {
@@ -1140,7 +1283,7 @@
     "{chip}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:289 (_FilterChip.setText): self.setAccessibleName(trf(\"Filter the list: {chip}\", chip=text) if text else \"\")"
+    "fomod_logger_support/viewer/window.py:290 (_FilterChip.setText): self.setAccessibleName(trf(\"Filter the list: {chip}\", chip=text) if text else \"\")"
    ]
   },
   {
@@ -1151,6 +1294,32 @@
    ],
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:613 (DuplicateDialog._records): trf('Final   {value}   ({plugin})', value=compact(field, last), plugin=names[row['winner']]),"
+   ]
+  },
+  {
+   "source": "Find previous installation",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:58 (PreviousInstallDialog.__init__): self.setWindowTitle(tr(\"Find previous installation\"))"
+   ]
+  },
+  {
+   "source": "Find previous installation",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:24 (module): N_(\"Find previous installation\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Find previous installation...",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:25 (module): N_(\"Find previous installation...\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Find previous installation…",
+   "where": [
+    "fomod_logger_support/viewer/window.py:2728 (LoggerWindow._context_menu): menu.addAction(tr(\"Find previous installation…\"), lambda: self.find_previous(event_id))"
    ]
   },
   {
@@ -1165,7 +1334,7 @@
     "{section}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:877 (LoggerWindow._section): arrow.setToolTip(trf(\"Fold or unfold “{section}”\", section=title))"
+    "fomod_logger_support/viewer/window.py:881 (LoggerWindow._section): arrow.setToolTip(trf(\"Fold or unfold “{section}”\", section=title))"
    ]
   },
   {
@@ -1174,14 +1343,14 @@
     "{section}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:878 (LoggerWindow._section): arrow.setAccessibleName(trf(\"Fold {section}\", section=title))"
+    "fomod_logger_support/viewer/window.py:882 (LoggerWindow._section): arrow.setAccessibleName(trf(\"Fold {section}\", section=title))"
    ]
   },
   {
    "source": "folder",
    "context": "a file row is a folder",
    "where": [
-    "fomod_logger_support/viewer/window.py:1608 (LoggerWindow._fill_files): notes = [part for part in (tr(\"folder\", \"a file row is a folder\") if folder else \"\","
+    "fomod_logger_support/viewer/window.py:1612 (LoggerWindow._fill_files): notes = [part for part in (tr(\"folder\", \"a file row is a folder\") if folder else \"\","
    ]
   },
   {
@@ -1205,13 +1374,13 @@
   {
    "source": "FOMOD Plus saved these names. The archive used at install is unknown, so they cannot be matched to options or files.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1343 (LoggerWindow._populate): message = (tr(\"FOMOD Plus saved these names. The archive used at install is unknown, so they cannot be matched to options or files.\")"
+    "fomod_logger_support/viewer/window.py:1347 (LoggerWindow._populate): message = (tr(\"FOMOD Plus saved these names. The archive used at install is unknown, so they cannot be matched to options or files.\")"
    ]
   },
   {
    "source": "FOMOD Plus saved these names. They cannot be matched reliably to options or files.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1345 (LoggerWindow._populate): tr(\"FOMOD Plus saved these names. They cannot be matched reliably to options or files.\")"
+    "fomod_logger_support/viewer/window.py:1349 (LoggerWindow._populate): tr(\"FOMOD Plus saved these names. They cannot be matched reliably to options or files.\")"
    ]
   },
   {
@@ -1225,6 +1394,12 @@
    "where": [
     "fomod_logger_support/viewer/personal_dialog.py:72 (PersonalDialog.__init__): layout.addWidget(QLabel(tr(\"For next time\")))",
     "fomod_logger_support/viewer/personal_dialog.py:95 (PersonalDialog.__init__): self.table.setHorizontalHeaderLabels([tr(\"Archive and option\"), tr(\"What I remember\"), tr(\"For next time\")])"
+   ]
+  },
+  {
+   "source": "For reference only: nothing here changes your mod. To use these choices, reinstall the mod and pick them in the installer.",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:90 (PreviousInstallDialog.__init__): compare_layout.addWidget(_label(tr(\"For reference only: nothing here changes your mod. To use these choices, \""
    ]
   },
   {
@@ -1270,7 +1445,14 @@
     "{source}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1613 (LoggerWindow._fill_files): row.setToolTip(0, trf(\"From {source} in the archive\", source=entry.get(\"source\", \"\")))"
+    "fomod_logger_support/viewer/window.py:1617 (LoggerWindow._fill_files): row.setToolTip(0, trf(\"From {source} in the archive\", source=entry.get(\"source\", \"\")))"
+   ]
+  },
+  {
+   "source": "Go back to the first page to use this.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:26 (module): N_(\"Go back to the first page to use this.\", \"installer\"),"
    ]
   },
   {
@@ -1280,7 +1462,7 @@
    ],
    "where": [
     "fomod_logger_support/core/file_origin.py:606 (detail): text = (trf(\"has {path}\", path=match[\"path\"]) if match[\"how\"] == \"file\"",
-    "fomod_logger_support/viewer/window.py:1482 (LoggerWindow._origin_status): return trf(\"has {path}\", path=path if len(path) <= _PATH_TAIL else \"…\" + path[-(_PATH_TAIL - 1):])"
+    "fomod_logger_support/viewer/window.py:1486 (LoggerWindow._origin_status): return trf(\"has {path}\", path=path if len(path) <= _PATH_TAIL else \"…\" + path[-(_PATH_TAIL - 1):])"
    ]
   },
   {
@@ -1296,32 +1478,32 @@
    "source": "Hidden",
    "context": "a row's status",
    "where": [
-    "fomod_logger_support/viewer/window.py:1256 (LoggerWindow._render_tree): (event.get(\"hidden\"), tr(\"Hidden\", \"a row's status\")),"
+    "fomod_logger_support/viewer/window.py:1260 (LoggerWindow._render_tree): (event.get(\"hidden\"), tr(\"Hidden\", \"a row's status\")),"
    ]
   },
   {
    "source": "Hide",
    "context": "a menu entry: hide the mod",
    "where": [
-    "fomod_logger_support/viewer/window.py:2707 (LoggerWindow._context_menu): menu.addAction(tr(\"Unhide\") if event.get(\"hidden\") else tr(\"Hide\", \"a menu entry: hide the mod\"),"
+    "fomod_logger_support/viewer/window.py:2731 (LoggerWindow._context_menu): menu.addAction(tr(\"Unhide\") if event.get(\"hidden\") else tr(\"Hide\", \"a menu entry: hide the mod\"),"
    ]
   },
   {
    "source": "Hide mods installed without installer options (plain zips and folders)",
    "where": [
-    "fomod_logger_support/viewer/window.py:590 (LoggerWindow._build): self.installers_only.setToolTip(tr(\"Hide mods installed without installer options (plain zips and folders)\"))"
+    "fomod_logger_support/viewer/window.py:592 (LoggerWindow._build): self.installers_only.setToolTip(tr(\"Hide mods installed without installer options (plain zips and folders)\"))"
    ]
   },
   {
    "source": "Hide this until MO2 is started again",
    "where": [
-    "fomod_logger_support/viewer/window.py:628 (LoggerWindow._build): self.scan_hint_later.setToolTip(tr(\"Hide this until MO2 is started again\"))"
+    "fomod_logger_support/viewer/window.py:630 (LoggerWindow._build): self.scan_hint_later.setToolTip(tr(\"Hide this until MO2 is started again\"))"
    ]
   },
   {
    "source": "HTML page (*.html)",
    "where": [
-    "fomod_logger_support/viewer/window.py:2599 (LoggerWindow.export_install_guide): markdown, page = tr(\"Markdown (*.md)\"), tr(\"HTML page (*.html)\")"
+    "fomod_logger_support/viewer/window.py:2621 (LoggerWindow.export_install_guide): markdown, page = tr(\"Markdown (*.md)\"), tr(\"HTML page (*.html)\")"
    ]
   },
   {
@@ -1339,13 +1521,20 @@
   {
    "source": "Import choices file",
    "where": [
-    "fomod_logger_support/viewer/window.py:2625 (LoggerWindow.import_choices_file): self, tr(\"Import choices file\"), \"\","
+    "fomod_logger_support/viewer/window.py:2647 (LoggerWindow.import_choices_file): self, tr(\"Import choices file\"), \"\","
    ]
   },
   {
    "source": "Import choices file…",
    "where": [
-    "fomod_logger_support/viewer/window.py:855 (LoggerWindow._more_button): menu.addAction(tr(\"Import choices file…\"), self.import_choices_file)"
+    "fomod_logger_support/viewer/window.py:859 (LoggerWindow._more_button): menu.addAction(tr(\"Import choices file…\"), self.import_choices_file)"
+   ]
+  },
+  {
+   "source": "Imported",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:27 (module): N_(\"Imported\", \"installer\"),"
    ]
   },
   {
@@ -1359,6 +1548,16 @@
    ]
   },
   {
+   "source": "Imported: {when}",
+   "context": "installer",
+   "placeholders": [
+    "{when}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:28 (module): N_(\"Imported: {when}\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Importing again adds to what was imported before: a mod that is only in an earlier file stays until you choose Remove imported choices.",
    "where": [
     "fomod_logger_support/core/import_choices.py:97 (ImportSummary.message): lines.append(trf(\"Importing again adds to what was imported before: a mod that is only in an earlier file \""
@@ -1367,7 +1566,7 @@
   {
    "source": "in no profile",
    "where": [
-    "fomod_logger_support/viewer/window.py:1265 (LoggerWindow._render_tree): status.append(tr(\"in no profile\"))"
+    "fomod_logger_support/viewer/window.py:1269 (LoggerWindow._render_tree): status.append(tr(\"in no profile\"))"
    ]
   },
   {
@@ -1391,37 +1590,50 @@
   {
    "source": "Install a mod and it shows up here with its FOMOD choices, or choose More > Scan existing mods… to record the mods you already have.",
    "where": [
-    "fomod_logger_support/viewer/window.py:58 (_first_run_guide): return tr(\"Install a mod and it shows up here with its FOMOD choices, or choose More > Scan existing mods… \""
+    "fomod_logger_support/viewer/window.py:59 (_first_run_guide): return tr(\"Install a mod and it shows up here with its FOMOD choices, or choose More > Scan existing mods… \""
    ]
   },
   {
    "source": "Install the Lanterns patch once Lanterns of Skyrim is in",
    "where": [
-    "fomod_logger_support/viewer/window.py:374 (ReminderDialog.__init__): self.note.setPlaceholderText(tr(\"Install the Lanterns patch once Lanterns of Skyrim is in\"))"
+    "fomod_logger_support/viewer/window.py:375 (ReminderDialog.__init__): self.note.setPlaceholderText(tr(\"Install the Lanterns patch once Lanterns of Skyrim is in\"))"
    ]
   },
   {
    "source": "Install what it needs if you use those mods; otherwise reinstall this mod without this option.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1877 (LoggerWindow._why): tr(\"Install what it needs if you use those mods; otherwise reinstall this mod without this option.\"))"
+    "fomod_logger_support/viewer/window.py:1881 (LoggerWindow._why): tr(\"Install what it needs if you use those mods; otherwise reinstall this mod without this option.\"))"
    ]
   },
   {
    "source": "Install what it needs if you use those mods; otherwise switch it off or reinstall this mod without this option.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1871 (LoggerWindow._why): tr(\"Install what it needs if you use those mods; otherwise switch it off \""
+    "fomod_logger_support/viewer/window.py:1875 (LoggerWindow._why): tr(\"Install what it needs if you use those mods; otherwise switch it off \""
    ]
   },
   {
    "source": "Install what it needs if you use those mods; otherwise switch the plugin off.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1865 (LoggerWindow._why): tr(\"Install what it needs if you use those mods; otherwise switch the plugin off.\"))"
+    "fomod_logger_support/viewer/window.py:1869 (LoggerWindow._why): tr(\"Install what it needs if you use those mods; otherwise switch the plugin off.\"))"
+   ]
+  },
+  {
+   "source": "Installed",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:80 (PreviousInstallDialog.__init__): tr(\"Installed\"), tr(\"Choices\")], \"previousInstalls\")"
+   ]
+  },
+  {
+   "source": "Installed",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:29 (module): N_(\"Installed\", \"installer\"),"
    ]
   },
   {
    "source": "Installed automatically by the installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:1464 (LoggerWindow._add_automatic): holder = QTreeWidgetItem(parent, [tr(\"Installed automatically by the installer\")])"
+    "fomod_logger_support/viewer/window.py:1468 (LoggerWindow._add_automatic): holder = QTreeWidgetItem(parent, [tr(\"Installed automatically by the installer\")])"
    ]
   },
   {
@@ -1430,7 +1642,7 @@
     "{date}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1271 (LoggerWindow._render_tree): details = [trf(\"Installed {date}\", date=model.format_date(event[\"completed_at\"]))]"
+    "fomod_logger_support/viewer/window.py:1275 (LoggerWindow._render_tree): details = [trf(\"Installed {date}\", date=model.format_date(event[\"completed_at\"]))]"
    ]
   },
   {
@@ -1445,13 +1657,13 @@
   {
    "source": "Installed, but a plugin can't load: a master it needs isn't installed.",
    "where": [
-    "fomod_logger_support/viewer/window.py:687 (LoggerWindow._build): tr(\"Missing masters\"), tr(\"Installed, but a plugin can't load: a master it needs isn't installed.\"),"
+    "fomod_logger_support/viewer/window.py:689 (LoggerWindow._build): tr(\"Missing masters\"), tr(\"Installed, but a plugin can't load: a master it needs isn't installed.\"),"
    ]
   },
   {
    "source": "Installed, but a plugin it needs or adds is switched off.",
    "where": [
-    "fomod_logger_support/viewer/window.py:690 (LoggerWindow._build): tr(\"Present but plugin disabled\"), tr(\"Installed, but a plugin it needs or adds is switched off.\"), \"off\")"
+    "fomod_logger_support/viewer/window.py:692 (LoggerWindow._build): tr(\"Present but plugin disabled\"), tr(\"Installed, but a plugin it needs or adds is switched off.\"), \"off\")"
    ]
   },
   {
@@ -1463,7 +1675,7 @@
   {
    "source": "installer changed",
    "where": [
-    "fomod_logger_support/viewer/window.py:1247 (LoggerWindow._render_tree): else tr(\"installer changed\"))"
+    "fomod_logger_support/viewer/window.py:1251 (LoggerWindow._render_tree): else tr(\"installer changed\"))"
    ]
   },
   {
@@ -1481,13 +1693,13 @@
   {
    "source": "Installers",
    "where": [
-    "fomod_logger_support/viewer/window.py:726 (LoggerWindow._page_switch): pages = ((\"installers\", tr(\"Installers\")), (\"history\", tr(\"List history\")))"
+    "fomod_logger_support/viewer/window.py:728 (LoggerWindow._page_switch): pages = ((\"installers\", tr(\"Installers\")), (\"history\", tr(\"List history\")))"
    ]
   },
   {
    "source": "Installers only",
    "where": [
-    "fomod_logger_support/viewer/window.py:587 (LoggerWindow._build): self.installers_only.setText(tr(\"Installers only\"))"
+    "fomod_logger_support/viewer/window.py:589 (LoggerWindow._build): self.installers_only.setText(tr(\"Installers only\"))"
    ]
   },
   {
@@ -1523,7 +1735,7 @@
    "where": [
     "fomod_logger_support/core/file_origin.py:613 (detail): parts.append(trf(\"installs {path}\", path=match[\"path\"]))",
     "fomod_logger_support/core/file_origin.py:619 (detail): parts.append(trf(\"installs {path}\", path=match[\"path\"]))",
-    "fomod_logger_support/viewer/window.py:1487 (LoggerWindow._origin_status): text = trf(\"installs {path}\", path=path)"
+    "fomod_logger_support/viewer/window.py:1491 (LoggerWindow._origin_status): text = trf(\"installs {path}\", path=path)"
    ]
   },
   {
@@ -1532,7 +1744,7 @@
     "{plugins}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1893 (LoggerWindow._why): return (trf(\"It's made for a mod you have but have switched off: {plugins}.\", plugins=parts),"
+    "fomod_logger_support/viewer/window.py:1897 (LoggerWindow._why): return (trf(\"It's made for a mod you have but have switched off: {plugins}.\", plugins=parts),"
    ]
   },
   {
@@ -1541,7 +1753,7 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1901 (LoggerWindow._why): return trf(\"It's made for {mods}, which you use, but this was skipped.\", mods=needs), \"\""
+    "fomod_logger_support/viewer/window.py:1905 (LoggerWindow._why): return trf(\"It's made for {mods}, which you use, but this was skipped.\", mods=needs), \"\""
    ]
   },
   {
@@ -1556,19 +1768,33 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1902 (LoggerWindow._why): return trf(\"Its name mentions {mods}, which you use. (A guess from the name.)\", mods=needs), \"\""
+    "fomod_logger_support/viewer/window.py:1906 (LoggerWindow._why): return trf(\"Its name mentions {mods}, which you use. (A guess from the name.)\", mods=needs), \"\""
    ]
   },
   {
    "source": "just installed",
    "where": [
-    "fomod_logger_support/viewer/window.py:1555 (LoggerWindow._option_item): status.insert(0, tr(\"just installed\"))   # the mod this patch is made for"
+    "fomod_logger_support/viewer/window.py:1559 (LoggerWindow._option_item): status.insert(0, tr(\"just installed\"))   # the mod this patch is made for"
+   ]
+  },
+  {
+   "source": "Keep all current",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:30 (module): N_(\"Keep all current\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Keep current",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:31 (module): N_(\"Keep current\", \"installer\"),"
    ]
   },
   {
    "source": "Keep the note under 2000 characters.",
    "where": [
-    "fomod_logger_support/viewer/window.py:398 (ReminderDialog._finish): QMessageBox.warning(self, tr(\"Note too long\"), tr(\"Keep the note under 2000 characters.\"))"
+    "fomod_logger_support/viewer/window.py:399 (ReminderDialog._finish): QMessageBox.warning(self, tr(\"Note too long\"), tr(\"Keep the note under 2000 characters.\"))"
    ]
   },
   {
@@ -1578,6 +1804,16 @@
    ],
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:600 (DuplicateDialog._records): lines.append(trf('Last in load order: {plugin}', plugin=names[row['winner']]))"
+   ]
+  },
+  {
+   "source": "Last install: {when}",
+   "context": "installer",
+   "placeholders": [
+    "{when}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:32 (module): N_(\"Last install: {when}\", \"installer\"),"
    ]
   },
   {
@@ -1635,7 +1871,7 @@
   {
    "source": "List history",
    "where": [
-    "fomod_logger_support/viewer/window.py:726 (LoggerWindow._page_switch): pages = ((\"installers\", tr(\"Installers\")), (\"history\", tr(\"List history\")))"
+    "fomod_logger_support/viewer/window.py:728 (LoggerWindow._page_switch): pages = ((\"installers\", tr(\"Installers\")), (\"history\", tr(\"List history\")))"
    ]
   },
   {
@@ -1708,7 +1944,7 @@
    "source": "Markdown (*.md)",
    "where": [
     "fomod_logger_support/viewer/history_view.py:547 (HistoryView.export): markdown_filter, text_filter = tr(\"Markdown (*.md)\"), tr(\"Plain text (*.txt)\")",
-    "fomod_logger_support/viewer/window.py:2599 (LoggerWindow.export_install_guide): markdown, page = tr(\"Markdown (*.md)\"), tr(\"HTML page (*.html)\")"
+    "fomod_logger_support/viewer/window.py:2621 (LoggerWindow.export_install_guide): markdown, page = tr(\"Markdown (*.md)\"), tr(\"HTML page (*.html)\")"
    ]
   },
   {
@@ -1772,7 +2008,7 @@
   {
    "source": "Missing masters",
    "where": [
-    "fomod_logger_support/viewer/window.py:687 (LoggerWindow._build): tr(\"Missing masters\"), tr(\"Installed, but a plugin can't load: a master it needs isn't installed.\"),"
+    "fomod_logger_support/viewer/window.py:689 (LoggerWindow._build): tr(\"Missing masters\"), tr(\"Installed, but a plugin can't load: a master it needs isn't installed.\"),"
    ]
   },
   {
@@ -1784,7 +2020,7 @@
   {
    "source": "MO2 instance",
    "where": [
-    "fomod_logger_support/viewer/window.py:842 (LoggerWindow._more_button): self.instance_menu = menu.addMenu(tr(\"MO2 instance\"))"
+    "fomod_logger_support/viewer/window.py:846 (LoggerWindow._more_button): self.instance_menu = menu.addMenu(tr(\"MO2 instance\"))"
    ]
   },
   {
@@ -1796,7 +2032,7 @@
   {
    "source": "MO2 no longer has this installed mod.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2156 (LoggerWindow._start_reinstall): message = (tr(\"MO2 no longer has this installed mod.\") if result == \"mod\" else"
+    "fomod_logger_support/viewer/window.py:2160 (LoggerWindow._start_reinstall): message = (tr(\"MO2 no longer has this installed mod.\") if result == \"mod\" else"
    ]
   },
   {
@@ -1809,14 +2045,22 @@
    "source": "Mod",
    "context": "a mod with no name",
    "where": [
-    "fomod_logger_support/viewer/window.py:2242 (LoggerWindow._event): return found or {\"event_id\": event_id, \"mod\": {\"name\": tr(\"Mod\", \"a mod with no name\")}, \"steps\": [],"
+    "fomod_logger_support/viewer/window.py:2246 (LoggerWindow._event): return found or {\"event_id\": event_id, \"mod\": {\"name\": tr(\"Mod\", \"a mod with no name\")}, \"steps\": [],"
+   ]
+  },
+  {
+   "source": "Mod",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:33 (module): N_(\"Mod\", \"installer\"),"
    ]
   },
   {
    "source": "Mod",
    "context": "the label before a picker of mods",
    "where": [
-    "fomod_logger_support/viewer/compare_dialog.py:32 (module): \"installs\": N_(\"Mod\", \"the label before a picker of mods\")}"
+    "fomod_logger_support/viewer/compare_dialog.py:32 (module): \"installs\": N_(\"Mod\", \"the label before a picker of mods\")}",
+    "fomod_logger_support/viewer/saved_dialog.py:79 (PreviousInstallDialog.__init__): self.table = _table([tr(\"Mod\", \"the label before a picker of mods\"), tr(\"Version\"), tr(\"Archive\"),"
    ]
   },
   {
@@ -1828,7 +2072,7 @@
   {
    "source": "Mod removed since this reminder.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1991 (LoggerWindow._review_card): lines.append((tr(\"Mod removed since this reminder.\"), \"mark\"))"
+    "fomod_logger_support/viewer/window.py:1995 (LoggerWindow._review_card): lines.append((tr(\"Mod removed since this reminder.\"), \"mark\"))"
    ]
   },
   {
@@ -1869,8 +2113,8 @@
   {
    "source": "Modlist Companion choices (*.json)",
    "where": [
-    "fomod_logger_support/viewer/window.py:2615 (LoggerWindow.export_choices_file): filters=tr(\"Modlist Companion choices (*.json)\"),",
-    "fomod_logger_support/viewer/window.py:2626 (LoggerWindow.import_choices_file): tr(\"Modlist Companion choices (*.json)\") + \";;\" + tr(\"All files (*)\"))"
+    "fomod_logger_support/viewer/window.py:2637 (LoggerWindow.export_choices_file): filters=tr(\"Modlist Companion choices (*.json)\"),",
+    "fomod_logger_support/viewer/window.py:2648 (LoggerWindow.import_choices_file): tr(\"Modlist Companion choices (*.json)\") + \";;\" + tr(\"All files (*)\"))"
    ]
   },
   {
@@ -1901,7 +2145,7 @@
    "source": "Modlist Companion could not record some mods",
    "where": [
     "fomod_logger_plugin.py:283 (FomodLoggerPlugin._short_text): _KEY_PLAIN: tr(\"Modlist Companion could not record some mods\"),",
-    "fomod_logger_plus_plugin.py:390 (FomodLoggerPlusPlugin._short_text): _KEY_PLAIN: tr(\"Modlist Companion could not record some mods\"),"
+    "fomod_logger_plus_plugin.py:393 (FomodLoggerPlusPlugin._short_text): _KEY_PLAIN: tr(\"Modlist Companion could not record some mods\"),"
    ]
   },
   {
@@ -1927,20 +2171,20 @@
    "source": "Modlist Companion could not update installed-mod state",
    "where": [
     "fomod_logger_plugin.py:278 (FomodLoggerPlugin._short_text): _KEY_STATE: tr(\"Modlist Companion could not update installed-mod state\"),",
-    "fomod_logger_plus_plugin.py:385 (FomodLoggerPlusPlugin._short_text): _KEY_STATE: tr(\"Modlist Companion could not update installed-mod state\"),"
+    "fomod_logger_plus_plugin.py:388 (FomodLoggerPlusPlugin._short_text): _KEY_STATE: tr(\"Modlist Companion could not update installed-mod state\"),"
    ]
   },
   {
    "source": "Modlist Companion could not use the choices FOMOD Plus saved for some mods",
    "where": [
-    "fomod_logger_plus_plugin.py:389 (FomodLoggerPlusPlugin._short_text): _KEY_RECORDS: tr(\"Modlist Companion could not use the choices FOMOD Plus saved for some mods\"),"
+    "fomod_logger_plus_plugin.py:392 (FomodLoggerPlusPlugin._short_text): _KEY_RECORDS: tr(\"Modlist Companion could not use the choices FOMOD Plus saved for some mods\"),"
    ]
   },
   {
    "source": "Modlist Companion encountered a runtime error",
    "where": [
     "fomod_logger_plugin.py:273 (FomodLoggerPlugin._short_text): _KEY_RUNTIME: tr(\"Modlist Companion encountered a runtime error\"),",
-    "fomod_logger_plus_plugin.py:384 (FomodLoggerPlusPlugin._short_text): _KEY_RUNTIME: tr(\"Modlist Companion encountered a runtime error\"),",
+    "fomod_logger_plus_plugin.py:387 (FomodLoggerPlusPlugin._short_text): _KEY_RUNTIME: tr(\"Modlist Companion encountered a runtime error\"),",
     "fomod_logger_support/plugin_base.py:1549 (CompanionPlugin._short_text): return {1: i18n.tr(\"Modlist Companion encountered a runtime error\")}.get(key, \"\")"
    ]
   },
@@ -1948,7 +2192,7 @@
    "source": "Modlist Companion window could not read its data",
    "where": [
     "fomod_logger_plugin.py:279 (FomodLoggerPlugin._short_text): _KEY_WINDOW: tr(\"Modlist Companion window could not read its data\"),",
-    "fomod_logger_plus_plugin.py:386 (FomodLoggerPlusPlugin._short_text): _KEY_WINDOW: tr(\"Modlist Companion window could not read its data\"),"
+    "fomod_logger_plus_plugin.py:389 (FomodLoggerPlusPlugin._short_text): _KEY_WINDOW: tr(\"Modlist Companion window could not read its data\"),"
    ]
   },
   {
@@ -1960,14 +2204,14 @@
   {
    "source": "Mods you updated or reinstalled whose installer now offers something different.",
    "where": [
-    "fomod_logger_support/viewer/window.py:697 (LoggerWindow._build): tr(\"Mods you updated or reinstalled whose installer now offers something different.\"), \"changes\")"
+    "fomod_logger_support/viewer/window.py:699 (LoggerWindow._build): tr(\"Mods you updated or reinstalled whose installer now offers something different.\"), \"changes\")"
    ]
   },
   {
    "source": "More",
    "context": "the window's menu button",
    "where": [
-    "fomod_logger_support/viewer/window.py:831 (LoggerWindow._more_button): more.setText(tr(\"More\", \"the window's menu button\") + \"  ▾\")"
+    "fomod_logger_support/viewer/window.py:835 (LoggerWindow._more_button): more.setText(tr(\"More\", \"the window's menu button\") + \"  ▾\")"
    ]
   },
   {
@@ -1989,8 +2233,8 @@
   {
    "source": "My choices…",
    "where": [
-    "fomod_logger_support/viewer/window.py:608 (LoggerWindow._build): self.personal_button = _named(QPushButton(tr(\"My choices…\")), \"tool\")",
-    "fomod_logger_support/viewer/window.py:2704 (LoggerWindow._context_menu): menu.addAction(tr(\"My choices…\"), lambda: self.edit_personal(event_id))"
+    "fomod_logger_support/viewer/window.py:610 (LoggerWindow._build): self.personal_button = _named(QPushButton(tr(\"My choices…\")), \"tool\")",
+    "fomod_logger_support/viewer/window.py:2726 (LoggerWindow._context_menu): menu.addAction(tr(\"My choices…\"), lambda: self.edit_personal(event_id))"
    ]
   },
   {
@@ -2005,7 +2249,7 @@
     "{masters}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1393 (LoggerWindow._populate_plain): row.setText(1, trf(\"needs {masters}\", masters=\", \".join(masters)) if masters else \"\")"
+    "fomod_logger_support/viewer/window.py:1397 (LoggerWindow._populate_plain): row.setText(1, trf(\"needs {masters}\", masters=\", \".join(masters)) if masters else \"\")"
    ]
   },
   {
@@ -2018,7 +2262,20 @@
    "source": "new",
    "context": "a new option",
    "where": [
-    "fomod_logger_support/viewer/window.py:1539 (LoggerWindow._option_item): status.insert(0, \"+ \" + (tr(\"new patch\") if added.get(\"patch\") else tr(\"new\", \"a new option\")))"
+    "fomod_logger_support/viewer/window.py:1543 (LoggerWindow._option_item): status.insert(0, \"+ \" + (tr(\"new patch\") if added.get(\"patch\") else tr(\"new\", \"a new option\")))"
+   ]
+  },
+  {
+   "source": "New option",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:20 (module): sc.NEW: N_(\"New option\")}"
+   ]
+  },
+  {
+   "source": "New option",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:34 (module): N_(\"New option\", \"installer\"),"
    ]
   },
   {
@@ -2028,14 +2285,14 @@
     "{pages}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1945 (LoggerWindow._changes_card): lines.append((trn(len(change[\"steps_added\"]), \"New page: {pages}\", \"New pages: {pages}\","
+    "fomod_logger_support/viewer/window.py:1949 (LoggerWindow._changes_card): lines.append((trn(len(change[\"steps_added\"]), \"New page: {pages}\", \"New pages: {pages}\","
    ]
   },
   {
    "source": "new patch",
    "where": [
-    "fomod_logger_support/viewer/window.py:1539 (LoggerWindow._option_item): status.insert(0, \"+ \" + (tr(\"new patch\") if added.get(\"patch\") else tr(\"new\", \"a new option\")))",
-    "fomod_logger_support/viewer/window.py:1543 (LoggerWindow._option_item): + (\"  ·  + \" + tr(\"new patch\") if renamed.get(\"patch\") else \"\"))"
+    "fomod_logger_support/viewer/window.py:1543 (LoggerWindow._option_item): status.insert(0, \"+ \" + (tr(\"new patch\") if added.get(\"patch\") else tr(\"new\", \"a new option\")))",
+    "fomod_logger_support/viewer/window.py:1547 (LoggerWindow._option_item): + (\"  ·  + \" + tr(\"new patch\") if renamed.get(\"patch\") else \"\"))"
    ]
   },
   {
@@ -2053,7 +2310,7 @@
     "{mod}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1911 (LoggerWindow._missed_card): lines.insert(0, (trf(\"New: you just installed {mod}\", mod=new_mod), \"new\"))"
+    "fomod_logger_support/viewer/window.py:1915 (LoggerWindow._missed_card): lines.insert(0, (trf(\"New: you just installed {mod}\", mod=new_mod), \"new\"))"
    ]
   },
   {
@@ -2116,13 +2373,13 @@
   {
    "source": "Newest first",
    "where": [
-    "fomod_logger_support/viewer/window.py:594 (LoggerWindow._build): for value, label in ((\"newest\", tr(\"Newest first\")), (\"oldest\", tr(\"Oldest first\")), (\"name\", tr(\"By name\"))):"
+    "fomod_logger_support/viewer/window.py:596 (LoggerWindow._build): for value, label in ((\"newest\", tr(\"Newest first\")), (\"oldest\", tr(\"Oldest first\")), (\"name\", tr(\"By name\"))):"
    ]
   },
   {
    "source": "newly picked",
    "where": [
-    "fomod_logger_support/viewer/window.py:1549 (LoggerWindow._option_item): status.insert(1 if added or renamed else 0, tr(\"newly picked\") if newly else tr(\"was picked\"))"
+    "fomod_logger_support/viewer/window.py:1553 (LoggerWindow._option_item): status.insert(1 if added or renamed else 0, tr(\"newly picked\") if newly else tr(\"was picked\"))"
    ]
   },
   {
@@ -2131,7 +2388,7 @@
     "{id}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1278 (LoggerWindow._render_tree): details.append(trf(\"Nexus ID {id}\", id=event[\"mod\"][\"nexus_id\"]))"
+    "fomod_logger_support/viewer/window.py:1282 (LoggerWindow._render_tree): details.append(trf(\"Nexus ID {id}\", id=event[\"mod\"][\"nexus_id\"]))"
    ]
   },
   {
@@ -2153,6 +2410,13 @@
    ]
   },
   {
+   "source": "No earlier choices match this install. If you installed this mod before under another name, use \"Find previous installation...\".",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:35 (module): N_(\"No earlier choices match this install. If you installed this mod before under another name, use \\\"Find previous installation...\\\".\", \"installer\"),"
+   ]
+  },
+  {
    "source": "No files could be compared for this option.",
    "where": [
     "fomod_logger_support/viewer/personal_dialog.py:256 (PersonalDialog._completed): self.status.setPlainText(\"\\n\".join(lines) if comparison.files else tr(\"No files could be compared for this option.\"))"
@@ -2161,19 +2425,39 @@
   {
    "source": "no installer options",
    "where": [
-    "fomod_logger_support/viewer/window.py:1239 (LoggerWindow._render_tree): status.append(tr(\"no installer options\"))"
+    "fomod_logger_support/viewer/window.py:1243 (LoggerWindow._render_tree): status.append(tr(\"no installer options\"))"
+   ]
+  },
+  {
+   "source": "No installs were found.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:36 (module): N_(\"No installs were found.\", \"installer\"),"
    ]
   },
   {
    "source": "No logged installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:1385 (LoggerWindow._populate_plain): note = QTreeWidgetItem(item, [tr(\"No logged installer\")])"
+    "fomod_logger_support/viewer/window.py:1389 (LoggerWindow._populate_plain): note = QTreeWidgetItem(item, [tr(\"No logged installer\")])"
+   ]
+  },
+  {
+   "source": "No longer available",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:19 (module): _STATUS = {sc.EXACT: N_(\"Exact match\"), sc.RENAMED: N_(\"Possible rename\"), sc.GONE: N_(\"No longer available\"),"
+   ]
+  },
+  {
+   "source": "No longer available",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:37 (module): N_(\"No longer available\", \"installer\"),"
    ]
   },
   {
    "source": "No longer in the installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:1450 (LoggerWindow._add_choices): holder = QTreeWidgetItem(parent, [tr(\"No longer in the installer\")])"
+    "fomod_logger_support/viewer/window.py:1454 (LoggerWindow._add_choices): holder = QTreeWidgetItem(parent, [tr(\"No longer in the installer\")])"
    ]
   },
   {
@@ -2191,8 +2475,8 @@
   {
    "source": "No mods logged yet.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1313 (LoggerWindow._render_tree): message = tr(\"No mods logged yet.\") + \" \" + _first_run_guide()",
-    "fomod_logger_support/viewer/window.py:1318 (LoggerWindow._render_tree): branded = self.empty_state.present(tr(\"No mods logged yet.\"), _first_run_guide())"
+    "fomod_logger_support/viewer/window.py:1317 (LoggerWindow._render_tree): message = tr(\"No mods logged yet.\") + \" \" + _first_run_guide()",
+    "fomod_logger_support/viewer/window.py:1322 (LoggerWindow._render_tree): branded = self.empty_state.present(tr(\"No mods logged yet.\"), _first_run_guide())"
    ]
   },
   {
@@ -2252,7 +2536,13 @@
   {
    "source": "No options to show with this filter.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1369 (LoggerWindow._populate): else tr(\"No options to show with this filter.\"))"
+    "fomod_logger_support/viewer/window.py:1373 (LoggerWindow._populate): else tr(\"No options to show with this filter.\"))"
+   ]
+  },
+  {
+   "source": "No other installation is recorded in this MO2 instance.",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:154 (PreviousInstallDialog.reload): self.heading.setText(tr(\"No other installation is recorded in this MO2 instance.\"))"
    ]
   },
   {
@@ -2302,13 +2592,23 @@
   {
    "source": "None yet. They appear when two or more installers offer the same option.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2040 (LoggerWindow._render_cross_patches): self._hint(self.cross_list, tr(\"None yet. They appear when two or more installers offer the same option.\"))"
+    "fomod_logger_support/viewer/window.py:2044 (LoggerWindow._render_cross_patches): self._hint(self.cross_list, tr(\"None yet. They appear when two or more installers offer the same option.\"))"
+   ]
+  },
+  {
+   "source": "Not applied on this page (blocked or required by the installer, or the group needs a choice): {names}",
+   "context": "installer",
+   "placeholders": [
+    "{names}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:38 (module): N_(\"Not applied on this page (blocked or required by the installer, or the group needs a choice): {names}\", \"installer\"),"
    ]
   },
   {
    "source": "not available",
    "where": [
-    "fomod_logger_support/viewer/window.py:1557 (LoggerWindow._option_item): status.append(tr(\"picked (marked unavailable)\") if picked else tr(\"not available\"))"
+    "fomod_logger_support/viewer/window.py:1561 (LoggerWindow._option_item): status.append(tr(\"picked (marked unavailable)\") if picked else tr(\"not available\"))"
    ]
   },
   {
@@ -2321,7 +2621,7 @@
   {
    "source": "Not enabled in any profile.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1289 (LoggerWindow._render_tree): else tr(\"Not enabled in any profile.\"))"
+    "fomod_logger_support/viewer/window.py:1293 (LoggerWindow._render_tree): else tr(\"Not enabled in any profile.\"))"
    ]
   },
   {
@@ -2342,33 +2642,33 @@
   {
    "source": "Not installed through a logged installer, so there are no options to show.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1387 (LoggerWindow._populate_plain): note.setToolTip(0, tr(\"Not installed through a logged installer, so there are no options to show.\") + \"\\n\""
+    "fomod_logger_support/viewer/window.py:1391 (LoggerWindow._populate_plain): note.setToolTip(0, tr(\"Not installed through a logged installer, so there are no options to show.\") + \"\\n\""
    ]
   },
   {
    "source": "Not installed through a logged installer: there are no installer options to show.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1276 (LoggerWindow._render_tree): details.append(tr(\"Not installed through a logged installer: there are no installer options to show.\"))"
+    "fomod_logger_support/viewer/window.py:1280 (LoggerWindow._render_tree): details.append(tr(\"Not installed through a logged installer: there are no installer options to show.\"))"
    ]
   },
   {
    "source": "Not needed",
    "context": "a card button: dismiss a possible missed patch",
    "where": [
-    "fomod_logger_support/viewer/window.py:1931 (LoggerWindow._missed_card): actions.append((tr(\"Not needed\", \"a card button: dismiss a possible missed patch\"),"
+    "fomod_logger_support/viewer/window.py:1935 (LoggerWindow._missed_card): actions.append((tr(\"Not needed\", \"a card button: dismiss a possible missed patch\"),"
    ]
   },
   {
    "source": "Not needed (from possible missed patches)",
    "where": [
-    "fomod_logger_support/viewer/window.py:1987 (LoggerWindow._review_card): lines.append((tr(\"Not needed (from possible missed patches)\") if review[\"reason\"] == _DISMISSED_NOTE"
+    "fomod_logger_support/viewer/window.py:1991 (LoggerWindow._review_card): lines.append((tr(\"Not needed (from possible missed patches)\") if review[\"reason\"] == _DISMISSED_NOTE"
    ]
   },
   {
    "source": "Not now",
    "context": "a button: hide the hint for now",
    "where": [
-    "fomod_logger_support/viewer/window.py:627 (LoggerWindow._build): self.scan_hint_later = _named(QPushButton(tr(\"Not now\", \"a button: hide the hint for now\")), \"action\")"
+    "fomod_logger_support/viewer/window.py:629 (LoggerWindow._build): self.scan_hint_later = _named(QPushButton(tr(\"Not now\", \"a button: hide the hint for now\")), \"action\")"
    ]
   },
   {
@@ -2384,15 +2684,21 @@
    ]
   },
   {
+   "source": "Not picked",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:21 (module): _VALUES = {sc.PICKED: N_(\"Picked\"), sc.NOT_PICKED: N_(\"Not picked\"), sc.SKIPPED: N_(\"Page skipped\"),"
+   ]
+  },
+  {
    "source": "Note to yourself (optional)",
    "where": [
-    "fomod_logger_support/viewer/window.py:371 (ReminderDialog.__init__): layout.addWidget(QLabel(tr(\"Note to yourself (optional)\")))"
+    "fomod_logger_support/viewer/window.py:372 (ReminderDialog.__init__): layout.addWidget(QLabel(tr(\"Note to yourself (optional)\")))"
    ]
   },
   {
    "source": "Note too long",
    "where": [
-    "fomod_logger_support/viewer/window.py:398 (ReminderDialog._finish): QMessageBox.warning(self, tr(\"Note too long\"), tr(\"Keep the note under 2000 characters.\"))"
+    "fomod_logger_support/viewer/window.py:399 (ReminderDialog._finish): QMessageBox.warning(self, tr(\"Note too long\"), tr(\"Keep the note under 2000 characters.\"))"
    ]
   },
   {
@@ -2416,13 +2722,13 @@
   {
    "source": "Nothing found among mods logged with patch details.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1767 (LoggerWindow._render_missed): self._hint(self.missed_list, tr(\"Nothing found among mods logged with patch details.\"))"
+    "fomod_logger_support/viewer/window.py:1771 (LoggerWindow._render_missed): self._hint(self.missed_list, tr(\"Nothing found among mods logged with patch details.\"))"
    ]
   },
   {
    "source": "Nothing imported",
    "where": [
-    "fomod_logger_support/viewer/window.py:2685 (LoggerWindow._update_import_actions): if count else tr(\"Nothing imported\"))"
+    "fomod_logger_support/viewer/window.py:2707 (LoggerWindow._update_import_actions): if count else tr(\"Nothing imported\"))"
    ]
   },
   {
@@ -2437,13 +2743,20 @@
     "{query}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1309 (LoggerWindow._render_tree): message = trf(\"Nothing matches “{query}”. Try a shorter word, or turn on Show hidden mods under More.\","
+    "fomod_logger_support/viewer/window.py:1313 (LoggerWindow._render_tree): message = trf(\"Nothing matches “{query}”. Try a shorter word, or turn on Show hidden mods under More.\","
    ]
   },
   {
    "source": "Nothing new to check.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1974 (LoggerWindow._render_changes): self._hint(self.changes_list, tr(\"Nothing new to check.\"))"
+    "fomod_logger_support/viewer/window.py:1978 (LoggerWindow._render_changes): self._hint(self.changes_list, tr(\"Nothing new to check.\"))"
+   ]
+  },
+  {
+   "source": "Nothing to apply: every choice is set to Keep current.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:39 (module): N_(\"Nothing to apply: every choice is set to Keep current.\", \"installer\"),"
    ]
   },
   {
@@ -2455,7 +2768,7 @@
   {
    "source": "Nothing to show.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1315 (LoggerWindow._render_tree): message = tr(\"Nothing to show.\")"
+    "fomod_logger_support/viewer/window.py:1319 (LoggerWindow._render_tree): message = tr(\"Nothing to show.\")"
    ]
   },
   {
@@ -2467,19 +2780,19 @@
   {
    "source": "Nothing was picked in this installer.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1368 (LoggerWindow._populate): message = (tr(\"Nothing was picked in this installer.\") if self.state.choices == \"picked\""
+    "fomod_logger_support/viewer/window.py:1372 (LoggerWindow._populate): message = (tr(\"Nothing was picked in this installer.\") if self.state.choices == \"picked\""
    ]
   },
   {
    "source": "Nothing yet. Right-click any option and choose “Remind me” to come back to it.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2016 (LoggerWindow._render_reviews): self._hint(self.review_list, tr(\"Nothing yet. Right-click any option and choose “Remind me” to come back to it.\"))"
+    "fomod_logger_support/viewer/window.py:2020 (LoggerWindow._render_reviews): self._hint(self.review_list, tr(\"Nothing yet. Right-click any option and choose “Remind me” to come back to it.\"))"
    ]
   },
   {
    "source": "Oldest first",
    "where": [
-    "fomod_logger_support/viewer/window.py:594 (LoggerWindow._build): for value, label in ((\"newest\", tr(\"Newest first\")), (\"oldest\", tr(\"Oldest first\")), (\"name\", tr(\"By name\"))):"
+    "fomod_logger_support/viewer/window.py:596 (LoggerWindow._build): for value, label in ((\"newest\", tr(\"Newest first\")), (\"oldest\", tr(\"Oldest first\")), (\"name\", tr(\"By name\"))):"
    ]
   },
   {
@@ -2507,6 +2820,13 @@
    ]
   },
   {
+   "source": "Only exact matches are filled in.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:40 (module): N_(\"Only exact matches are filled in.\", \"installer\"),"
+   ]
+  },
+  {
    "source": "only in A",
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:39 (module): \"only-a\": N_(\"only in A\"), \"only-b\": N_(\"only in B\")},",
@@ -2530,6 +2850,23 @@
    "source": "Only in final list",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:604 (DuplicateDialog._records): for entries, plugin, caption in [(Counter(last) - Counter(old), row['winner'], tr('Only in final list')),"
+   ]
+  },
+  {
+   "source": "Only installs recorded in this MO2 instance are listed, closest first. Nothing is selected for you.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:41 (module): N_(\"Only installs recorded in this MO2 instance are listed, closest first. Nothing is selected for you.\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Only one option can be picked in \"{group}\".",
+   "context": "installer",
+   "placeholders": [
+    "{group}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:42 (module): N_(\"Only one option can be picked in \\\"{group}\\\".\", \"installer\"),"
    ]
   },
   {
@@ -2578,7 +2915,7 @@
     "{mod}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2143 (LoggerWindow._start_reinstall): trf(\"Open the installer for {mod}? Keep the same mod name to get MO2’s merge or replace prompt.\", mod=name),"
+    "fomod_logger_support/viewer/window.py:2147 (LoggerWindow._start_reinstall): trf(\"Open the installer for {mod}? Keep the same mod name to get MO2’s merge or replace prompt.\", mod=name),"
    ]
   },
   {
@@ -2590,7 +2927,7 @@
   {
    "source": "Open this record in its original MO2 instance.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2200 (LoggerWindow.edit_personal): self._tell(\"warning\", tr(\"Open this record in its original MO2 instance.\"))"
+    "fomod_logger_support/viewer/window.py:2204 (LoggerWindow.edit_personal): self._tell(\"warning\", tr(\"Open this record in its original MO2 instance.\"))"
    ]
   },
   {
@@ -2616,7 +2953,7 @@
    "source": "Options",
    "context": "an installer group",
    "where": [
-    "fomod_logger_support/viewer/window.py:1432 (LoggerWindow._add_choices): group_item = QTreeWidgetItem(step_item, [group.get(\"name\") or tr(\"Options\", \"an installer group\")])"
+    "fomod_logger_support/viewer/window.py:1436 (LoggerWindow._add_choices): group_item = QTreeWidgetItem(step_item, [group.get(\"name\") or tr(\"Options\", \"an installer group\")])"
    ]
   },
   {
@@ -2629,7 +2966,7 @@
    "source": "overwritten",
    "context": "a file another option overwrites",
    "where": [
-    "fomod_logger_support/viewer/window.py:1490 (LoggerWindow._origin_status): else tr(\"overwritten\", \"a file another option overwrites\"))"
+    "fomod_logger_support/viewer/window.py:1494 (LoggerWindow._origin_status): else tr(\"overwritten\", \"a file another option overwrites\"))"
    ]
   },
   {
@@ -2652,7 +2989,14 @@
    "source": "Page",
    "context": "an installer page",
    "where": [
-    "fomod_logger_support/viewer/window.py:1428 (LoggerWindow._add_choices): step_item.setText(0, (step.get(\"name\") or tr(\"Page\", \"an installer page\"))"
+    "fomod_logger_support/viewer/window.py:1432 (LoggerWindow._add_choices): step_item.setText(0, (step.get(\"name\") or tr(\"Page\", \"an installer page\"))"
+   ]
+  },
+  {
+   "source": "Page and group",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:43 (module): N_(\"Page and group\", \"installer\"),"
    ]
   },
   {
@@ -2677,9 +3021,15 @@
    ]
   },
   {
+   "source": "Page skipped",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:21 (module): _VALUES = {sc.PICKED: N_(\"Picked\"), sc.NOT_PICKED: N_(\"Not picked\"), sc.SKIPPED: N_(\"Page skipped\"),"
+   ]
+  },
+  {
    "source": "page skipped by the installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:1429 (LoggerWindow._add_choices): + (\" · \" + tr(\"page skipped by the installer\") if hidden_page else \"\"))"
+    "fomod_logger_support/viewer/window.py:1433 (LoggerWindow._add_choices): + (\" · \" + tr(\"page skipped by the installer\") if hidden_page else \"\"))"
    ]
   },
   {
@@ -2692,6 +3042,12 @@
    "source": "page skipped in B",
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:42 (module): \"skipped-a\": N_(\"page skipped in A\"), \"skipped-b\": N_(\"page skipped in B\")},"
+   ]
+  },
+  {
+   "source": "Page · group · option",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:92 (PreviousInstallDialog.__init__): self.tree = _table([tr(\"Page · group · option\"), tr(\"Previous choice\"), tr(\"Current choice\"),"
    ]
   },
   {
@@ -2743,14 +3099,15 @@
   {
    "source": "Picked",
    "where": [
-    "fomod_logger_support/viewer/personal_dialog.py:162 (PersonalDialog._render): states = ((tr(\"Unknown\"), \"unknown\"), (tr(\"Picked\"), \"picked\"), (tr(\"Skipped\"), \"skipped\")) if field == \"remembered\" else ((tr(\"Undecided\"), \"unknown\"), (tr(\"Pick\"), \"picked\"), (tr(\"Skip\"), \"skipped\"))"
+    "fomod_logger_support/viewer/personal_dialog.py:162 (PersonalDialog._render): states = ((tr(\"Unknown\"), \"unknown\"), (tr(\"Picked\"), \"picked\"), (tr(\"Skipped\"), \"skipped\")) if field == \"remembered\" else ((tr(\"Undecided\"), \"unknown\"), (tr(\"Pick\"), \"picked\"), (tr(\"Skip\"), \"skipped\"))",
+    "fomod_logger_support/viewer/saved_dialog.py:21 (module): _VALUES = {sc.PICKED: N_(\"Picked\"), sc.NOT_PICKED: N_(\"Not picked\"), sc.SKIPPED: N_(\"Page skipped\"),"
    ]
   },
   {
    "source": "Picked",
    "context": "a filter: options you picked",
    "where": [
-    "fomod_logger_support/viewer/window.py:572 (LoggerWindow._build): choices = ((\"all\", tr(\"All options\")), (\"picked\", tr(\"Picked\", \"a filter: options you picked\")),"
+    "fomod_logger_support/viewer/window.py:574 (LoggerWindow._build): choices = ((\"all\", tr(\"All options\")), (\"picked\", tr(\"Picked\", \"a filter: options you picked\")),"
    ]
   },
   {
@@ -2763,7 +3120,7 @@
   {
    "source": "picked (marked unavailable)",
    "where": [
-    "fomod_logger_support/viewer/window.py:1557 (LoggerWindow._option_item): status.append(tr(\"picked (marked unavailable)\") if picked else tr(\"not available\"))"
+    "fomod_logger_support/viewer/window.py:1561 (LoggerWindow._option_item): status.append(tr(\"picked (marked unavailable)\") if picked else tr(\"not available\"))"
    ]
   },
   {
@@ -2774,7 +3131,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2051 (LoggerWindow._render_cross_patches): trn(len(quiet), \"Picked everywhere or nowhere ({n})\", \"Picked everywhere or nowhere ({n})\","
+    "fomod_logger_support/viewer/window.py:2055 (LoggerWindow._render_cross_patches): trn(len(quiet), \"Picked everywhere or nowhere ({n})\", \"Picked everywhere or nowhere ({n})\","
    ]
   },
   {
@@ -2795,7 +3152,7 @@
     "{changes}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1283 (LoggerWindow._render_tree): details.append(trf(\"Picks changed since the previous install: {changes}.\","
+    "fomod_logger_support/viewer/window.py:1287 (LoggerWindow._render_tree): details.append(trf(\"Picks changed since the previous install: {changes}.\","
    ]
   },
   {
@@ -2846,7 +3203,7 @@
   {
    "source": "plugin switched off",
    "where": [
-    "fomod_logger_support/viewer/window.py:1526 (LoggerWindow._option_item): status.append(\"● \" + (tr(\"plugin switched off\") if missed_state == \"picked-disabled\""
+    "fomod_logger_support/viewer/window.py:1530 (LoggerWindow._option_item): status.append(\"● \" + (tr(\"plugin switched off\") if missed_state == \"picked-disabled\""
    ]
   },
   {
@@ -2873,7 +3230,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1392 (LoggerWindow._populate_plain): row = QTreeWidgetItem(item, [trf(\"Plugin: {plugin}\", plugin=plugin[\"name\"])])"
+    "fomod_logger_support/viewer/window.py:1396 (LoggerWindow._populate_plain): row = QTreeWidgetItem(item, [trf(\"Plugin: {plugin}\", plugin=plugin[\"name\"])])"
    ]
   },
   {
@@ -2925,25 +3282,51 @@
   {
    "source": "possible missed patch",
    "where": [
-    "fomod_logger_support/viewer/window.py:1518 (LoggerWindow._option_item): status.append(\"⚠ \" + tr(\"possible missed patch\"))"
+    "fomod_logger_support/viewer/window.py:1522 (LoggerWindow._option_item): status.append(\"⚠ \" + tr(\"possible missed patch\"))"
    ]
   },
   {
    "source": "Possible missed patches",
    "where": [
-    "fomod_logger_support/viewer/window.py:684 (LoggerWindow._build): tr(\"Possible missed patches\"),"
+    "fomod_logger_support/viewer/window.py:686 (LoggerWindow._build): tr(\"Possible missed patches\"),"
+   ]
+  },
+  {
+   "source": "Possible rename",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:19 (module): _STATUS = {sc.EXACT: N_(\"Exact match\"), sc.RENAMED: N_(\"Possible rename\"), sc.GONE: N_(\"No longer available\"),"
+   ]
+  },
+  {
+   "source": "Possible rename",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:44 (module): N_(\"Possible rename\", \"installer\"),"
    ]
   },
   {
    "source": "present but disabled",
    "where": [
-    "fomod_logger_support/viewer/window.py:1527 (LoggerWindow._option_item): else tr(\"present but disabled\")))"
+    "fomod_logger_support/viewer/window.py:1531 (LoggerWindow._option_item): else tr(\"present but disabled\")))"
    ]
   },
   {
    "source": "Present but plugin disabled",
    "where": [
-    "fomod_logger_support/viewer/window.py:690 (LoggerWindow._build): tr(\"Present but plugin disabled\"), tr(\"Installed, but a plugin it needs or adds is switched off.\"), \"off\")"
+    "fomod_logger_support/viewer/window.py:692 (LoggerWindow._build): tr(\"Present but plugin disabled\"), tr(\"Installed, but a plugin it needs or adds is switched off.\"), \"off\")"
+   ]
+  },
+  {
+   "source": "Previous choice",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:92 (PreviousInstallDialog.__init__): self.tree = _table([tr(\"Page · group · option\"), tr(\"Previous choice\"), tr(\"Current choice\"),"
+   ]
+  },
+  {
+   "source": "Previous choice",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:45 (module): N_(\"Previous choice\", \"installer\"),"
    ]
   },
   {
@@ -2971,13 +3354,13 @@
     "{priority}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1609 (LoggerWindow._fill_files): trf(\"priority {priority}\", priority=entry[\"priority\"]) if entry.get(\"priority\")"
+    "fomod_logger_support/viewer/window.py:1613 (LoggerWindow._fill_files): trf(\"priority {priority}\", priority=entry[\"priority\"]) if entry.get(\"priority\")"
    ]
   },
   {
    "source": "Problems",
    "where": [
-    "fomod_logger_support/viewer/window.py:702 (LoggerWindow._build): tr(\"Problems\"), tr(\"These event files couldn't be read.\"), \"missed\", key=\"problems\")"
+    "fomod_logger_support/viewer/window.py:704 (LoggerWindow._build): tr(\"Problems\"), tr(\"These event files couldn't be read.\"), \"missed\", key=\"problems\")"
    ]
   },
   {
@@ -3029,6 +3412,13 @@
    ]
   },
   {
+   "source": "Rebuilt from the archive",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:46 (module): N_(\"Rebuilt from the archive\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Reconstructed",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:688 (DuplicateDialog._links): evidence.append(tr('Reconstructed'))"
@@ -3043,7 +3433,7 @@
   {
    "source": "Record what you remember, plan your next install or compare files.",
    "where": [
-    "fomod_logger_support/viewer/window.py:609 (LoggerWindow._build): self.personal_button.setToolTip(tr(\"Record what you remember, plan your next install or compare files.\"))"
+    "fomod_logger_support/viewer/window.py:611 (LoggerWindow._build): self.personal_button.setToolTip(tr(\"Record what you remember, plan your next install or compare files.\"))"
    ]
   },
   {
@@ -3068,26 +3458,26 @@
   {
    "source": "Refresh",
    "where": [
-    "fomod_logger_support/viewer/window.py:859 (LoggerWindow._more_button): menu.addAction(tr(\"Refresh\"), lambda: self.refresh(force=True))"
+    "fomod_logger_support/viewer/window.py:863 (LoggerWindow._more_button): menu.addAction(tr(\"Refresh\"), lambda: self.refresh(force=True))"
    ]
   },
   {
    "source": "Reinstall",
    "context": "a row's status",
    "where": [
-    "fomod_logger_support/viewer/window.py:1255 (LoggerWindow._render_tree): for flag, word in ((event[\"source\"].get(\"reinstallation\"), tr(\"Reinstall\", \"a row's status\")),"
+    "fomod_logger_support/viewer/window.py:1259 (LoggerWindow._render_tree): for flag, word in ((event[\"source\"].get(\"reinstallation\"), tr(\"Reinstall\", \"a row's status\")),"
    ]
   },
   {
    "source": "Reinstall the mod to get it.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1897 (LoggerWindow._why): tr(\"Reinstall the mod to get it.\"))"
+    "fomod_logger_support/viewer/window.py:1901 (LoggerWindow._why): tr(\"Reinstall the mod to get it.\"))"
    ]
   },
   {
    "source": "Reinstall the mod to get it; it couldn't be picked when you installed.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1915 (LoggerWindow._missed_card): lines.append((tr(\"Reinstall the mod to get it; it couldn't be picked when you installed.\"), \"mark\"))"
+    "fomod_logger_support/viewer/window.py:1919 (LoggerWindow._missed_card): lines.append((tr(\"Reinstall the mod to get it; it couldn't be picked when you installed.\"), \"mark\"))"
    ]
   },
   {
@@ -3121,7 +3511,7 @@
     "{date}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1994 (LoggerWindow._review_card): lines.append((trf(\"Reinstalled {date}: choices changed.\", date=date) if review.get(\"choices_changed\")"
+    "fomod_logger_support/viewer/window.py:1998 (LoggerWindow._review_card): lines.append((trf(\"Reinstalled {date}: choices changed.\", date=date) if review.get(\"choices_changed\")"
    ]
   },
   {
@@ -3130,7 +3520,7 @@
     "{date}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1995 (LoggerWindow._review_card): else trf(\"Reinstalled {date}: same choices.\", date=date), \"mark\"))"
+    "fomod_logger_support/viewer/window.py:1999 (LoggerWindow._review_card): else trf(\"Reinstalled {date}: same choices.\", date=date), \"mark\"))"
    ]
   },
   {
@@ -3151,9 +3541,9 @@
   {
    "source": "Reinstall…",
    "where": [
-    "fomod_logger_support/viewer/window.py:612 (LoggerWindow._build): self.reinstall_button = _named(QPushButton(tr(\"Reinstall…\")), \"action\")",
-    "fomod_logger_support/viewer/window.py:1924 (LoggerWindow._missed_card): actions.append((tr(\"Reinstall…\"), lambda i=item: self._reinstall_event(i[\"event_id\"])))",
-    "fomod_logger_support/viewer/window.py:2706 (LoggerWindow._context_menu): menu.addAction(tr(\"Reinstall…\"), lambda: self._reinstall_event(event_id))"
+    "fomod_logger_support/viewer/window.py:614 (LoggerWindow._build): self.reinstall_button = _named(QPushButton(tr(\"Reinstall…\")), \"action\")",
+    "fomod_logger_support/viewer/window.py:1928 (LoggerWindow._missed_card): actions.append((tr(\"Reinstall…\"), lambda i=item: self._reinstall_event(i[\"event_id\"])))",
+    "fomod_logger_support/viewer/window.py:2730 (LoggerWindow._context_menu): menu.addAction(tr(\"Reinstall…\"), lambda: self._reinstall_event(event_id))"
    ]
   },
   {
@@ -3172,47 +3562,47 @@
    "source": "Remind me",
    "context": "a card button",
    "where": [
-    "fomod_logger_support/viewer/window.py:1929 (LoggerWindow._missed_card): actions.append((tr(\"Remind me\", \"a card button\"),"
+    "fomod_logger_support/viewer/window.py:1933 (LoggerWindow._missed_card): actions.append((tr(\"Remind me\", \"a card button\"),"
    ]
   },
   {
    "source": "Remind me",
    "context": "a dialog title",
    "where": [
-    "fomod_logger_support/viewer/window.py:367 (ReminderDialog.__init__): self.setWindowTitle(tr(\"Edit reminder\") if existing else tr(\"Remind me\", \"a dialog title\"))"
+    "fomod_logger_support/viewer/window.py:368 (ReminderDialog.__init__): self.setWindowTitle(tr(\"Edit reminder\") if existing else tr(\"Remind me\", \"a dialog title\"))"
    ]
   },
   {
    "source": "Remind me",
    "context": "a menu entry",
    "where": [
-    "fomod_logger_support/viewer/window.py:2697 (LoggerWindow._context_menu): tr(\"Remind me\", \"a menu entry\") if kind == _OPTION else tr(\"Remind me about this mod\"))"
+    "fomod_logger_support/viewer/window.py:2719 (LoggerWindow._context_menu): tr(\"Remind me\", \"a menu entry\") if kind == _OPTION else tr(\"Remind me about this mod\"))"
    ]
   },
   {
    "source": "Remind me about this mod",
    "where": [
-    "fomod_logger_support/viewer/window.py:2697 (LoggerWindow._context_menu): tr(\"Remind me\", \"a menu entry\") if kind == _OPTION else tr(\"Remind me about this mod\"))"
+    "fomod_logger_support/viewer/window.py:2719 (LoggerWindow._context_menu): tr(\"Remind me\", \"a menu entry\") if kind == _OPTION else tr(\"Remind me about this mod\"))"
    ]
   },
   {
    "source": "Reminder set",
    "where": [
-    "fomod_logger_support/viewer/window.py:1232 (LoggerWindow._render_tree): status.append(tr(\"Reminder set\"))",
-    "fomod_logger_support/viewer/window.py:1559 (LoggerWindow._option_item): status.append(tr(\"Reminder set\"))",
-    "fomod_logger_support/viewer/window.py:1918 (LoggerWindow._missed_card): lines.append((tr(\"Reminder set\"), \"mark\"))"
+    "fomod_logger_support/viewer/window.py:1236 (LoggerWindow._render_tree): status.append(tr(\"Reminder set\"))",
+    "fomod_logger_support/viewer/window.py:1563 (LoggerWindow._option_item): status.append(tr(\"Reminder set\"))",
+    "fomod_logger_support/viewer/window.py:1922 (LoggerWindow._missed_card): lines.append((tr(\"Reminder set\"), \"mark\"))"
    ]
   },
   {
    "source": "Remove imported choices",
    "where": [
-    "fomod_logger_support/viewer/window.py:856 (LoggerWindow._more_button): self.remove_imported_action = menu.addAction(tr(\"Remove imported choices\"), self.remove_imported_choices)"
+    "fomod_logger_support/viewer/window.py:860 (LoggerWindow._more_button): self.remove_imported_action = menu.addAction(tr(\"Remove imported choices\"), self.remove_imported_choices)"
    ]
   },
   {
    "source": "Remove reminder",
    "where": [
-    "fomod_logger_support/viewer/window.py:385 (ReminderDialog.__init__): remove = buttons.addButton(tr(\"Remove reminder\"), QDialogButtonBox.ButtonRole.DestructiveRole)"
+    "fomod_logger_support/viewer/window.py:386 (ReminderDialog.__init__): remove = buttons.addButton(tr(\"Remove reminder\"), QDialogButtonBox.ButtonRole.DestructiveRole)"
    ]
   },
   {
@@ -3222,7 +3612,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2661 (LoggerWindow.remove_imported_choices): trn(count, \"Remove the imported choices for {n} mod? Your own previous choices are not touched.\","
+    "fomod_logger_support/viewer/window.py:2683 (LoggerWindow.remove_imported_choices): trn(count, \"Remove the imported choices for {n} mod? Your own previous choices are not touched.\","
    ]
   },
   {
@@ -3236,13 +3626,13 @@
    "source": "Removed",
    "context": "a row's status",
    "where": [
-    "fomod_logger_support/viewer/window.py:1257 (LoggerWindow._render_tree): (event.get(\"removed_at\"), tr(\"Removed\", \"a row's status\"))):"
+    "fomod_logger_support/viewer/window.py:1261 (LoggerWindow._render_tree): (event.get(\"removed_at\"), tr(\"Removed\", \"a row's status\"))):"
    ]
   },
   {
    "source": "removed in this version",
    "where": [
-    "fomod_logger_support/viewer/window.py:1500 (LoggerWindow._removed_item): item = QTreeWidgetItem(parent, [f\"–  {label}\", tr(\"removed in this version\")])"
+    "fomod_logger_support/viewer/window.py:1504 (LoggerWindow._removed_item): item = QTreeWidgetItem(parent, [f\"–  {label}\", tr(\"removed in this version\")])"
    ]
   },
   {
@@ -3252,7 +3642,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2673 (LoggerWindow.remove_imported_choices): self._tell(\"information\", trn(removed, \"Removed the imported choices for {n} mod.\","
+    "fomod_logger_support/viewer/window.py:2695 (LoggerWindow.remove_imported_choices): self._tell(\"information\", trn(removed, \"Removed the imported choices for {n} mod.\","
    ]
   },
   {
@@ -3293,8 +3683,8 @@
    "source": "Reopen",
    "context": "a card button",
    "where": [
-    "fomod_logger_support/viewer/window.py:1954 (LoggerWindow._changes_card): actions.append((tr(\"Reopen\", \"a card button\") if seen else tr(\"Seen\", \"a card button: mark as seen\"),",
-    "fomod_logger_support/viewer/window.py:2003 (LoggerWindow._review_card): actions.append((tr(\"Reopen\", \"a card button\"), lambda r=review: self._set_review_state(r, \"pending\")))"
+    "fomod_logger_support/viewer/window.py:1958 (LoggerWindow._changes_card): actions.append((tr(\"Reopen\", \"a card button\") if seen else tr(\"Seen\", \"a card button: mark as seen\"),",
+    "fomod_logger_support/viewer/window.py:2007 (LoggerWindow._review_card): actions.append((tr(\"Reopen\", \"a card button\"), lambda r=review: self._set_review_state(r, \"pending\")))"
    ]
   },
   {
@@ -3346,7 +3736,20 @@
    "source": "Review plugin conflicts…",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:215 (DuplicateDialog.__init__): self.inspect_button = QPushButton(tr('Review plugin conflicts…'))",
-    "fomod_logger_support/viewer/window.py:2028 (LoggerWindow._render_cross_patches): conflicts = QPushButton(tr(\"Review plugin conflicts…\"))"
+    "fomod_logger_support/viewer/window.py:2032 (LoggerWindow._render_cross_patches): conflicts = QPushButton(tr(\"Review plugin conflicts…\"))"
+   ]
+  },
+  {
+   "source": "Review previous choices",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:100 (PreviousInstallDialog.__init__): self.review_button = QPushButton(tr(\"Review previous choices\"))"
+   ]
+  },
+  {
+   "source": "Review previous choices",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:47 (module): N_(\"Review previous choices\", \"installer\"),"
    ]
   },
   {
@@ -3373,15 +3776,54 @@
    ]
   },
   {
+   "source": "Same archive",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:30 (_reason_text): words = {\"name\": tr(\"Same mod name\"), \"archive\": tr(\"Same archive\"), \"nexus\": tr(\"Same Nexus ID\")}"
+   ]
+  },
+  {
    "source": "same archive and Nexus ID",
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:274 (CompareDialog._why): return tr(\"same archive and Nexus ID\")"
    ]
   },
   {
+   "source": "Same archive file",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:49 (module): N_(\"Same archive file\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Same mod name",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:30 (_reason_text): words = {\"name\": tr(\"Same mod name\"), \"archive\": tr(\"Same archive\"), \"nexus\": tr(\"Same Nexus ID\")}"
+   ]
+  },
+  {
+   "source": "Same mod name",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:50 (module): N_(\"Same mod name\", \"installer\"),"
+   ]
+  },
+  {
    "source": "same Nexus ID",
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:275 (CompareDialog._why): return tr(\"same archive\") if reasons == {\"archive\"} else tr(\"same Nexus ID\")"
+   ]
+  },
+  {
+   "source": "Same Nexus ID",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:30 (_reason_text): words = {\"name\": tr(\"Same mod name\"), \"archive\": tr(\"Same archive\"), \"nexus\": tr(\"Same Nexus ID\")}"
+   ]
+  },
+  {
+   "source": "Same Nexus page",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:48 (module): N_(\"Same Nexus page\", \"installer\"),"
    ]
   },
   {
@@ -3399,13 +3841,13 @@
   {
    "source": "Saved as deselected",
    "where": [
-    "fomod_logger_support/viewer/window.py:1356 (LoggerWindow._populate): for key, description in ((\"plugins\", tr(\"Saved as selected\")), (\"deselected\", tr(\"Saved as deselected\"))):"
+    "fomod_logger_support/viewer/window.py:1360 (LoggerWindow._populate): for key, description in ((\"plugins\", tr(\"Saved as selected\")), (\"deselected\", tr(\"Saved as deselected\"))):"
    ]
   },
   {
    "source": "Saved as selected",
    "where": [
-    "fomod_logger_support/viewer/window.py:1356 (LoggerWindow._populate): for key, description in ((\"plugins\", tr(\"Saved as selected\")), (\"deselected\", tr(\"Saved as deselected\"))):"
+    "fomod_logger_support/viewer/window.py:1360 (LoggerWindow._populate): for key, description in ((\"plugins\", tr(\"Saved as selected\")), (\"deselected\", tr(\"Saved as deselected\"))):"
    ]
   },
   {
@@ -3417,7 +3859,7 @@
   {
    "source": "Saved labels only",
    "where": [
-    "fomod_logger_support/viewer/window.py:1236 (LoggerWindow._render_tree): status.append(tr(\"Saved labels only\"))"
+    "fomod_logger_support/viewer/window.py:1240 (LoggerWindow._render_tree): status.append(tr(\"Saved labels only\"))"
    ]
   },
   {
@@ -3428,7 +3870,7 @@
     "{path}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2587 (LoggerWindow._export): trn(count, \"Saved the choices file for {n} mod to {path}.\","
+    "fomod_logger_support/viewer/window.py:2609 (LoggerWindow._export): trn(count, \"Saved the choices file for {n} mod to {path}.\","
    ]
   },
   {
@@ -3439,7 +3881,7 @@
     "{path}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2584 (LoggerWindow._export): self._tell(\"information\", trn(count, \"Saved the install guide for {n} mod to {path}.\","
+    "fomod_logger_support/viewer/window.py:2606 (LoggerWindow._export): self._tell(\"information\", trn(count, \"Saved the install guide for {n} mod to {path}.\","
    ]
   },
   {
@@ -3480,19 +3922,32 @@
   {
    "source": "Scan existing mods…",
    "where": [
-    "fomod_logger_support/viewer/window.py:847 (LoggerWindow._more_button): self.scan_action = menu.addAction(tr(\"Scan existing mods…\"), self.scan_existing)"
+    "fomod_logger_support/viewer/window.py:851 (LoggerWindow._more_button): self.scan_action = menu.addAction(tr(\"Scan existing mods…\"), self.scan_existing)"
    ]
   },
   {
    "source": "Scan now",
    "where": [
-    "fomod_logger_support/viewer/window.py:625 (LoggerWindow._build): self.scan_hint_scan = _named(QPushButton(tr(\"Scan now\")), \"action\", primary=True)  # the hint's primary action"
+    "fomod_logger_support/viewer/window.py:627 (LoggerWindow._build): self.scan_hint_scan = _named(QPushButton(tr(\"Scan now\")), \"action\", primary=True)  # the hint's primary action"
+   ]
+  },
+  {
+   "source": "Search by mod, version or archive",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:76 (PreviousInstallDialog.__init__): self.search.setPlaceholderText(tr(\"Search by mod, version or archive\"))"
    ]
   },
   {
    "source": "Search mods, pages, options and files…",
    "where": [
-    "fomod_logger_support/viewer/window.py:565 (LoggerWindow._build): self.search.setPlaceholderText(tr(\"Search mods, pages, options and files…\"))"
+    "fomod_logger_support/viewer/window.py:567 (LoggerWindow._build): self.search.setPlaceholderText(tr(\"Search mods, pages, options and files…\"))"
+   ]
+  },
+  {
+   "source": "Search mods, versions, archives or choices",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:51 (module): N_(\"Search mods, versions, archives or choices\", \"installer\"),"
    ]
   },
   {
@@ -3511,7 +3966,7 @@
    "source": "Seen",
    "context": "a card button: mark as seen",
    "where": [
-    "fomod_logger_support/viewer/window.py:1954 (LoggerWindow._changes_card): actions.append((tr(\"Reopen\", \"a card button\") if seen else tr(\"Seen\", \"a card button: mark as seen\"),"
+    "fomod_logger_support/viewer/window.py:1958 (LoggerWindow._changes_card): actions.append((tr(\"Reopen\", \"a card button\") if seen else tr(\"Seen\", \"a card button: mark as seen\"),"
    ]
   },
   {
@@ -3522,7 +3977,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1977 (LoggerWindow._render_changes): self._fold(self.changes_list, \"changes-seen\", trn(len(seen), \"Seen ({n})\", \"Seen ({n})\", \"changed installers\"),"
+    "fomod_logger_support/viewer/window.py:1981 (LoggerWindow._render_changes): self._fold(self.changes_list, \"changes-seen\", trn(len(seen), \"Seen ({n})\", \"Seen ({n})\", \"changed installers\"),"
    ]
   },
   {
@@ -3534,13 +3989,27 @@
   {
    "source": "Select an MO2 profile before adding your choices.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2204 (LoggerWindow.edit_personal): self._tell(\"warning\", tr(\"Select an MO2 profile before adding your choices.\"))"
+    "fomod_logger_support/viewer/window.py:2208 (LoggerWindow.edit_personal): self._tell(\"warning\", tr(\"Select an MO2 profile before adding your choices.\"))"
    ]
   },
   {
    "source": "Select an option from the current archive first.",
    "where": [
     "fomod_logger_support/viewer/personal_dialog.py:198 (PersonalDialog._compare): self.status.setPlainText(tr(\"Select an option from the current archive first.\"))"
+   ]
+  },
+  {
+   "source": "Select imported",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:52 (module): N_(\"Select imported\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Select previous",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:53 (module): N_(\"Select previous\", \"installer\"),"
    ]
   },
   {
@@ -3556,12 +4025,18 @@
    ]
   },
   {
+   "source": "Set by the installer",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:22 (module): sc.FORCED: N_(\"Set by the installer\")}"
+   ]
+  },
+  {
    "source": "Several alternatives match {mods}. Check which one you use, if any.",
    "placeholders": [
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1841 (LoggerWindow._why): return trf(\"Several alternatives match {mods}. Check which one you use, if any.\", mods=needs), \"\""
+    "fomod_logger_support/viewer/window.py:1845 (LoggerWindow._why): return trf(\"Several alternatives match {mods}. Check which one you use, if any.\", mods=needs), \"\""
    ]
   },
   {
@@ -3570,7 +4045,7 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1839 (LoggerWindow._why): return trf(\"Several patches here require {mods}. That alone doesn’t tell us if you need this one.\", mods=needs), \"\""
+    "fomod_logger_support/viewer/window.py:1843 (LoggerWindow._why): return trf(\"Several patches here require {mods}. That alone doesn’t tell us if you need this one.\", mods=needs), \"\""
    ]
   },
   {
@@ -3609,22 +4084,22 @@
    "source": "Show",
    "context": "a card button: show it in the list",
    "where": [
-    "fomod_logger_support/viewer/window.py:1920 (LoggerWindow._missed_card): (tr(\"Show\", \"a card button: show it in the list\"),",
-    "fomod_logger_support/viewer/window.py:1952 (LoggerWindow._changes_card): (tr(\"Show\", \"a card button: show it in the list\"), lambda c=change: self.navigate(c[\"event_id\"]))",
-    "fomod_logger_support/viewer/window.py:1998 (LoggerWindow._review_card): actions: list[tuple[str, Callable[[], Any]]] = [(tr(\"Show\", \"a card button: show it in the list\"), lambda: self.navigate(target, target_option))] if self._listed(target) else []  # pyright: ignore[reportArgumentType]  # _listed() is false for no target"
+    "fomod_logger_support/viewer/window.py:1924 (LoggerWindow._missed_card): (tr(\"Show\", \"a card button: show it in the list\"),",
+    "fomod_logger_support/viewer/window.py:1956 (LoggerWindow._changes_card): (tr(\"Show\", \"a card button: show it in the list\"), lambda c=change: self.navigate(c[\"event_id\"]))",
+    "fomod_logger_support/viewer/window.py:2002 (LoggerWindow._review_card): actions: list[tuple[str, Callable[[], Any]]] = [(tr(\"Show\", \"a card button: show it in the list\"), lambda: self.navigate(target, target_option))] if self._listed(target) else []  # pyright: ignore[reportArgumentType]  # _listed() is false for no target"
    ]
   },
   {
    "source": "Show all options in this installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:1374 (LoggerWindow._populate): more = QTreeWidgetItem(item, [tr(\"Show all options in this installer\")])",
-    "fomod_logger_support/viewer/window.py:2710 (LoggerWindow._context_menu): menu.addAction(tr(\"Show all options in this installer\"), lambda: self._show_all_options(event_id))"
+    "fomod_logger_support/viewer/window.py:1378 (LoggerWindow._populate): more = QTreeWidgetItem(item, [tr(\"Show all options in this installer\")])",
+    "fomod_logger_support/viewer/window.py:2734 (LoggerWindow._context_menu): menu.addAction(tr(\"Show all options in this installer\"), lambda: self._show_all_options(event_id))"
    ]
   },
   {
    "source": "Show every install (history)",
    "where": [
-    "fomod_logger_support/viewer/window.py:834 (LoggerWindow._more_button): self.history_action = QAction(tr(\"Show every install (history)\"), menu)"
+    "fomod_logger_support/viewer/window.py:838 (LoggerWindow._more_button): self.history_action = QAction(tr(\"Show every install (history)\"), menu)"
    ]
   },
   {
@@ -3642,7 +4117,7 @@
   {
    "source": "Show hidden mods",
    "where": [
-    "fomod_logger_support/viewer/window.py:838 (LoggerWindow._more_button): self.hidden_action = QAction(tr(\"Show hidden mods\"), menu)"
+    "fomod_logger_support/viewer/window.py:842 (LoggerWindow._more_button): self.hidden_action = QAction(tr(\"Show hidden mods\"), menu)"
    ]
   },
   {
@@ -3740,7 +4215,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1688 (LoggerWindow._fill): more = _named(QPushButton(trn(step, \"Show {n} more\", \"Show {n} more\", \"cards\")), \"action\")"
+    "fomod_logger_support/viewer/window.py:1692 (LoggerWindow._fill): more = _named(QPushButton(trn(step, \"Show {n} more\", \"Show {n} more\", \"cards\")), \"action\")"
    ]
   },
   {
@@ -3784,7 +4259,7 @@
     "{shown}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1687 (LoggerWindow._fill): self._hint(layout, trn(len(items), \"Showing {shown} of {n}.\", \"Showing {shown} of {n}.\", \"cards\", shown=shown))"
+    "fomod_logger_support/viewer/window.py:1691 (LoggerWindow._fill): self._hint(layout, trn(len(items), \"Showing {shown} of {n}.\", \"Showing {shown} of {n}.\", \"cards\", shown=shown))"
    ]
   },
   {
@@ -3843,19 +4318,19 @@
    "source": "Skipped",
    "context": "a filter: options you skipped",
    "where": [
-    "fomod_logger_support/viewer/window.py:573 (LoggerWindow._build): (\"skipped\", tr(\"Skipped\", \"a filter: options you skipped\")))"
+    "fomod_logger_support/viewer/window.py:575 (LoggerWindow._build): (\"skipped\", tr(\"Skipped\", \"a filter: options you skipped\")))"
    ]
   },
   {
    "source": "skipped here",
    "where": [
-    "fomod_logger_support/viewer/window.py:2079 (LoggerWindow._cross_block): button = _WrapButton(f\"{mark}  {mod['name']}\" + (\"   — \" + tr(\"skipped here\") if missed else \"\"), \"crossMod\","
+    "fomod_logger_support/viewer/window.py:2083 (LoggerWindow._cross_block): button = _WrapButton(f\"{mark}  {mod['name']}\" + (\"   — \" + tr(\"skipped here\") if missed else \"\"), \"crossMod\","
    ]
   },
   {
    "source": "Skipped options that look like patches for mods you use. Worth a look, not proof.",
    "where": [
-    "fomod_logger_support/viewer/window.py:685 (LoggerWindow._build): tr(\"Skipped options that look like patches for mods you use. Worth a look, not proof.\"), \"missed\")"
+    "fomod_logger_support/viewer/window.py:687 (LoggerWindow._build): tr(\"Skipped options that look like patches for mods you use. Worth a look, not proof.\"), \"missed\")"
    ]
   },
   {
@@ -3886,6 +4361,19 @@
    "source": "Static object",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:516 (DuplicateDialog._records): 'STAT': tr('Static object'), 'CELL': tr('Location'), 'WRLD': tr('World'),"
+   ]
+  },
+  {
+   "source": "Status",
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:93 (PreviousInstallDialog.__init__): tr(\"Status\")], \"previousChoices\")"
+   ]
+  },
+  {
+   "source": "Status",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:54 (module): N_(\"Status\", \"installer\"),"
    ]
   },
   {
@@ -3922,20 +4410,20 @@
   {
    "source": "Switch it on in the plugin list to use it.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1881 (LoggerWindow._why): tr(\"Switch it on in the plugin list to use it.\"))"
+    "fomod_logger_support/viewer/window.py:1885 (LoggerWindow._why): tr(\"Switch it on in the plugin list to use it.\"))"
    ]
   },
   {
    "source": "Switch it on to use it.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1887 (LoggerWindow._why): tr(\"Switch it on to use it.\"))",
-    "fomod_logger_support/viewer/window.py:1890 (LoggerWindow._why): tr(\"Switch it on to use it.\"))"
+    "fomod_logger_support/viewer/window.py:1891 (LoggerWindow._why): tr(\"Switch it on to use it.\"))",
+    "fomod_logger_support/viewer/window.py:1894 (LoggerWindow._why): tr(\"Switch it on to use it.\"))"
    ]
   },
   {
    "source": "Switch that on, then reinstall this mod and pick the patch.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1894 (LoggerWindow._why): tr(\"Switch that on, then reinstall this mod and pick the patch.\"))"
+    "fomod_logger_support/viewer/window.py:1898 (LoggerWindow._why): tr(\"Switch that on, then reinstall this mod and pick the patch.\"))"
    ]
   },
   {
@@ -4026,7 +4514,7 @@
   {
    "source": "The archive is missing or differs from the one recorded. Check this mod’s download in MO2.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2157 (LoggerWindow._start_reinstall): tr(\"The archive is missing or differs from the one recorded. Check this mod’s download in MO2.\")"
+    "fomod_logger_support/viewer/window.py:2161 (LoggerWindow._start_reinstall): tr(\"The archive is missing or differs from the one recorded. Check this mod’s download in MO2.\")"
    ]
   },
   {
@@ -4042,7 +4530,7 @@
     "{more}"
    ],
    "where": [
-    "fomod_logger_plus_plugin.py:377 (FomodLoggerPlusPlugin._records_text): return trf(\"The choices FOMOD Plus saved could not be used for: {failures} and {more} more.\","
+    "fomod_logger_plus_plugin.py:380 (FomodLoggerPlusPlugin._records_text): return trf(\"The choices FOMOD Plus saved could not be used for: {failures} and {more} more.\","
    ]
   },
   {
@@ -4051,7 +4539,7 @@
     "{failures}"
    ],
    "where": [
-    "fomod_logger_plus_plugin.py:379 (FomodLoggerPlusPlugin._records_text): return trf(\"The choices FOMOD Plus saved could not be used for: {failures}.\", failures=\"; \".join(shown[:3]))"
+    "fomod_logger_plus_plugin.py:382 (FomodLoggerPlusPlugin._records_text): return trf(\"The choices FOMOD Plus saved could not be used for: {failures}.\", failures=\"; \".join(shown[:3]))"
    ]
   },
   {
@@ -4093,13 +4581,13 @@
   {
    "source": "The files in this mod's folder.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1403 (LoggerWindow._populate_plain): else tr(\"The files in this mod's folder.\"))"
+    "fomod_logger_support/viewer/window.py:1407 (LoggerWindow._populate_plain): else tr(\"The files in this mod's folder.\"))"
    ]
   },
   {
    "source": "The files in this mod's folder. The list was cut short.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1402 (LoggerWindow._populate_plain): holder.setToolTip(0, tr(\"The files in this mod's folder. The list was cut short.\") if more"
+    "fomod_logger_support/viewer/window.py:1406 (LoggerWindow._populate_plain): holder.setToolTip(0, tr(\"The files in this mod's folder. The list was cut short.\") if more"
    ]
   },
   {
@@ -4108,7 +4596,7 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1896 (LoggerWindow._why): return (trf(\"The installer adds this automatically when {mods} is in use, and it is now.\", mods=needs),"
+    "fomod_logger_support/viewer/window.py:1900 (LoggerWindow._why): return (trf(\"The installer adds this automatically when {mods} is in use, and it is now.\", mods=needs),"
    ]
   },
   {
@@ -4117,7 +4605,17 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1899 (LoggerWindow._why): return trf(\"The installer looks for {mods}, which you use, but this was skipped.\", mods=needs), \"\""
+    "fomod_logger_support/viewer/window.py:1903 (LoggerWindow._why): return trf(\"The installer looks for {mods}, which you use, but this was skipped.\", mods=needs), \"\""
+   ]
+  },
+  {
+   "source": "The installer requires or blocks \"{name}\" right now.",
+   "context": "installer",
+   "placeholders": [
+    "{name}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:55 (module): N_(\"The installer requires or blocks \\\"{name}\\\" right now.\", \"installer\"),"
    ]
   },
   {
@@ -4129,7 +4627,7 @@
   {
    "source": "The list of files of this earlier install was not kept: a mod keeps the lists of its two newest installs.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1627 (LoggerWindow._fill_plain_files): gone = QTreeWidgetItem(holder, [tr(\"The list of files of this earlier install was not kept: a mod keeps the \""
+    "fomod_logger_support/viewer/window.py:1631 (LoggerWindow._fill_plain_files): gone = QTreeWidgetItem(holder, [tr(\"The list of files of this earlier install was not kept: a mod keeps the \""
    ]
   },
   {
@@ -4144,7 +4642,7 @@
   {
    "source": "the mod folder",
    "where": [
-    "fomod_logger_support/viewer/window.py:1480 (LoggerWindow._origin_status): path = match[\"path\"] or tr(\"the mod folder\")"
+    "fomod_logger_support/viewer/window.py:1484 (LoggerWindow._origin_status): path = match[\"path\"] or tr(\"the mod folder\")"
    ]
   },
   {
@@ -4192,7 +4690,7 @@
   {
    "source": "The sayngwyn colours, a light or dark window, or match MO2's theme",
    "where": [
-    "fomod_logger_support/viewer/window.py:760 (LoggerWindow._theme_button): button.setToolTip(tr(\"The sayngwyn colours, a light or dark window, or match MO2's theme\"))"
+    "fomod_logger_support/viewer/window.py:762 (LoggerWindow._theme_button): button.setToolTip(tr(\"The sayngwyn colours, a light or dark window, or match MO2's theme\"))"
    ]
   },
   {
@@ -4223,19 +4721,19 @@
     "{theme}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:775 (LoggerWindow._update_theme_button): self.theme_button.setText(trf(\"Theme: {theme}\", theme=theme.mode_label(self._theme_mode)) + \"  ▾\")"
+    "fomod_logger_support/viewer/window.py:777 (LoggerWindow._update_theme_button): self.theme_button.setText(trf(\"Theme: {theme}\", theme=theme.mode_label(self._theme_mode)) + \"  ▾\")"
    ]
   },
   {
    "source": "There are no imported choices to remove.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2655 (LoggerWindow.remove_imported_choices): self._tell(\"information\", tr(\"There are no imported choices to remove.\"))"
+    "fomod_logger_support/viewer/window.py:2677 (LoggerWindow.remove_imported_choices): self._tell(\"information\", tr(\"There are no imported choices to remove.\"))"
    ]
   },
   {
    "source": "There are no installed mods with logged FOMOD choices to export yet.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2566 (LoggerWindow._export): self._tell(\"information\", tr(\"There are no installed mods with logged FOMOD choices to export yet.\"))"
+    "fomod_logger_support/viewer/window.py:2588 (LoggerWindow._export): self._tell(\"information\", tr(\"There are no installed mods with logged FOMOD choices to export yet.\"))"
    ]
   },
   {
@@ -4251,6 +4749,13 @@
    ]
   },
   {
+   "source": "These choices can't be applied together. Nothing was changed.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:56 (module): N_(\"These choices can't be applied together. Nothing was changed.\", \"installer\"),"
+   ]
+  },
+  {
    "source": "These differ: {parts}.",
    "placeholders": [
     "{parts}"
@@ -4260,15 +4765,22 @@
    ]
   },
   {
+   "source": "These earlier choices were matched to a different option. Apply them?",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:57 (module): N_(\"These earlier choices were matched to a different option. Apply them?\", \"installer\"),"
+   ]
+  },
+  {
    "source": "These event files couldn't be read.",
    "where": [
-    "fomod_logger_support/viewer/window.py:702 (LoggerWindow._build): tr(\"Problems\"), tr(\"These event files couldn't be read.\"), \"missed\", key=\"problems\")"
+    "fomod_logger_support/viewer/window.py:704 (LoggerWindow._build): tr(\"Problems\"), tr(\"These event files couldn't be read.\"), \"missed\", key=\"problems\")"
    ]
   },
   {
    "source": "These options may not apply to you. They don’t count as missed patches or trigger alerts.",
    "where": [
-    "fomod_logger_support/viewer/window.py:693 (LoggerWindow._build): tr(\"These options may not apply to you. They don’t count as missed patches or trigger alerts.\"),"
+    "fomod_logger_support/viewer/window.py:695 (LoggerWindow._build): tr(\"These options may not apply to you. They don’t count as missed patches or trigger alerts.\"),"
    ]
   },
   {
@@ -4310,26 +4822,26 @@
     "{mods}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1843 (LoggerWindow._why): return trf(\"This matches a recorded choice for {mods}. A file from that choice is still installed.\", mods=needs), \"\""
+    "fomod_logger_support/viewer/window.py:1847 (LoggerWindow._why): return trf(\"This matches a recorded choice for {mods}. A file from that choice is still installed.\", mods=needs), \"\""
    ]
   },
   {
    "source": "this MO2 instance isn't known yet; try again in a moment",
    "where": [
-    "fomod_logger_support/viewer/window.py:2632 (LoggerWindow.import_choices_file): raise ChoicesFileError(tr(\"this MO2 instance isn't known yet; try again in a moment\"))"
+    "fomod_logger_support/viewer/window.py:2654 (LoggerWindow.import_choices_file): raise ChoicesFileError(tr(\"this MO2 instance isn't known yet; try again in a moment\"))"
    ]
   },
   {
    "source": "This mod is no longer a current install in this MO2 instance.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2139 (LoggerWindow._start_reinstall): self._tell(\"warning\", tr(\"This mod is no longer a current install in this MO2 instance.\"))",
-    "fomod_logger_support/viewer/window.py:2148 (LoggerWindow._start_reinstall): self._tell(\"warning\", tr(\"This mod is no longer a current install in this MO2 instance.\"))"
+    "fomod_logger_support/viewer/window.py:2143 (LoggerWindow._start_reinstall): self._tell(\"warning\", tr(\"This mod is no longer a current install in this MO2 instance.\"))",
+    "fomod_logger_support/viewer/window.py:2152 (LoggerWindow._start_reinstall): self._tell(\"warning\", tr(\"This mod is no longer a current install in this MO2 instance.\"))"
    ]
   },
   {
    "source": "This older record did not preserve the names saved by FOMOD Plus. Its option matches cannot be verified.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1347 (LoggerWindow._populate): tr(\"This older record did not preserve the names saved by FOMOD Plus. Its option matches cannot be verified.\"))"
+    "fomod_logger_support/viewer/window.py:1351 (LoggerWindow._populate): tr(\"This older record did not preserve the names saved by FOMOD Plus. Its option matches cannot be verified.\"))"
    ]
   },
   {
@@ -4344,13 +4856,13 @@
     "{version}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1504 (LoggerWindow._removed_item): tip = (trf(\"This option was in the previous install (version {version}) and is not offered any more.\","
+    "fomod_logger_support/viewer/window.py:1508 (LoggerWindow._removed_item): tip = (trf(\"This option was in the previous install (version {version}) and is not offered any more.\","
    ]
   },
   {
    "source": "This option was in the previous install and is not offered any more.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1506 (LoggerWindow._removed_item): else tr(\"This option was in the previous install and is not offered any more.\"))"
+    "fomod_logger_support/viewer/window.py:1510 (LoggerWindow._removed_item): else tr(\"This option was in the previous install and is not offered any more.\"))"
    ]
   },
   {
@@ -4363,6 +4875,13 @@
    "source": "This plugin is larger or slower to read than the review safely allows, so it was skipped.",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:61 (_failure_text): tr('This plugin is larger or slower to read than the review safely allows, so it was skipped.'),"
+   ]
+  },
+  {
+   "source": "This record was imported or rebuilt, so nothing is filled in for you.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:58 (module): N_(\"This record was imported or rebuilt, so nothing is filled in for you.\", \"installer\"),"
    ]
   },
   {
@@ -4380,13 +4899,13 @@
   {
    "source": "To do",
    "where": [
-    "fomod_logger_support/viewer/window.py:377 (ReminderDialog.__init__): for value, label in ((\"pending\", tr(\"To do\")), (\"resolved\", tr(\"Done\", \"a reminder's state\")),"
+    "fomod_logger_support/viewer/window.py:378 (ReminderDialog.__init__): for value, label in ((\"pending\", tr(\"To do\")), (\"resolved\", tr(\"Done\", \"a reminder's state\")),"
    ]
   },
   {
    "source": "To revisit",
    "where": [
-    "fomod_logger_support/viewer/window.py:698 (LoggerWindow._build): self.review_box, self.review_list, self.review_count = self._section(tr(\"To revisit\"), \"\", \"revisit\")"
+    "fomod_logger_support/viewer/window.py:700 (LoggerWindow._build): self.review_box, self.review_list, self.review_count = self._section(tr(\"To revisit\"), \"\", \"revisit\")"
    ]
   },
   {
@@ -4410,7 +4929,7 @@
   {
    "source": "Turn off “Show every install” under More to compare.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2036 (LoggerWindow._render_cross_patches): self._hint(self.cross_list, tr(\"Turn off “Show every install” under More to compare.\"))"
+    "fomod_logger_support/viewer/window.py:2040 (LoggerWindow._render_cross_patches): self._hint(self.cross_list, tr(\"Turn off “Show every install” under More to compare.\"))"
    ]
   },
   {
@@ -4420,10 +4939,20 @@
    ]
   },
   {
+   "source": "Two earlier choices point to the same option: {name}",
+   "context": "installer",
+   "placeholders": [
+    "{name}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:59 (module): N_(\"Two earlier choices point to the same option: {name}\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Two editions of Modlist Companion are enabled; keep one",
    "where": [
     "fomod_logger_plugin.py:282 (FomodLoggerPlugin._short_text): _KEY_OTHER_EDITION: tr(\"Two editions of Modlist Companion are enabled; keep one\"),",
-    "fomod_logger_plus_plugin.py:388 (FomodLoggerPlusPlugin._short_text): _KEY_OTHER_EDITION: tr(\"Two editions of Modlist Companion are enabled; keep one\"),"
+    "fomod_logger_plus_plugin.py:391 (FomodLoggerPlusPlugin._short_text): _KEY_OTHER_EDITION: tr(\"Two editions of Modlist Companion are enabled; keep one\"),"
    ]
   },
   {
@@ -4441,7 +4970,7 @@
   {
    "source": "Uncertain matches",
    "where": [
-    "fomod_logger_support/viewer/window.py:692 (LoggerWindow._build): tr(\"Uncertain matches\"),"
+    "fomod_logger_support/viewer/window.py:694 (LoggerWindow._build): tr(\"Uncertain matches\"),"
    ]
   },
   {
@@ -4453,7 +4982,7 @@
   {
    "source": "Unhide",
    "where": [
-    "fomod_logger_support/viewer/window.py:2707 (LoggerWindow._context_menu): menu.addAction(tr(\"Unhide\") if event.get(\"hidden\") else tr(\"Hide\", \"a menu entry: hide the mod\"),"
+    "fomod_logger_support/viewer/window.py:2731 (LoggerWindow._context_menu): menu.addAction(tr(\"Unhide\") if event.get(\"hidden\") else tr(\"Hide\", \"a menu entry: hide the mod\"),"
    ]
   },
   {
@@ -4486,31 +5015,31 @@
   {
    "source": "unknown error",
    "where": [
-    "fomod_logger_support/viewer/window.py:2092 (LoggerWindow._render_problems): f\"{problem.get('error') or tr('unknown error')}\")"
+    "fomod_logger_support/viewer/window.py:2096 (LoggerWindow._render_problems): f\"{problem.get('error') or tr('unknown error')}\")"
    ]
   },
   {
    "source": "Unknown file",
    "where": [
-    "fomod_logger_support/viewer/window.py:2091 (LoggerWindow._render_problems): self._hint(self.problem_list, f\"{problem.get('path') or tr('Unknown file')}: \""
+    "fomod_logger_support/viewer/window.py:2095 (LoggerWindow._render_problems): self._hint(self.problem_list, f\"{problem.get('path') or tr('Unknown file')}: \""
    ]
   },
   {
    "source": "Unnamed mod",
    "where": [
     "fomod_logger_support/viewer/compare_dialog.py:458 (CompareDialog._add_mod): item.setText(0, entry[\"name\"] or tr(\"Unnamed mod\"))",
-    "fomod_logger_support/viewer/window.py:1215 (LoggerWindow._render_tree): item.setText(0, event[\"mod\"][\"name\"] or tr(\"Unnamed mod\"))"
+    "fomod_logger_support/viewer/window.py:1219 (LoggerWindow._render_tree): item.setText(0, event[\"mod\"][\"name\"] or tr(\"Unnamed mod\"))"
    ]
   },
   {
    "source": "Unnamed option",
    "where": [
     "fomod_logger_support/core/file_origin.py:531 (shown_label): part = trf(\"Unnamed option\")",
-    "fomod_logger_support/core/missed_patches.py:498 (item_label): return trf(\"Unnamed option\")",
+    "fomod_logger_support/core/missed_patches.py:545 (item_label): return trf(\"Unnamed option\")",
     "fomod_logger_support/viewer/compare_dialog.py:598 (CompareDialog._option_item): item = QTreeWidgetItem(parent, [option[\"name\"] or tr(\"Unnamed option\")])",
     "fomod_logger_support/viewer/model.py:330 (option_label): return f\"{option.get('name') or tr('Unnamed option')} ({group.get('name') or step.get('name')})\"",
-    "fomod_logger_support/viewer/window.py:1497 (LoggerWindow._removed_item): label = gone.get(\"name\") or tr(\"Unnamed option\")",
-    "fomod_logger_support/viewer/window.py:1513 (LoggerWindow._option_item): item = QTreeWidgetItem(parent, [f\"{'✓' if picked else '○'}  {option.get('name') or tr('Unnamed option')}\"])"
+    "fomod_logger_support/viewer/window.py:1501 (LoggerWindow._removed_item): label = gone.get(\"name\") or tr(\"Unnamed option\")",
+    "fomod_logger_support/viewer/window.py:1517 (LoggerWindow._option_item): item = QTreeWidgetItem(parent, [f\"{'✓' if picked else '○'}  {option.get('name') or tr('Unnamed option')}\"])"
    ]
   },
   {
@@ -4523,6 +5052,20 @@
    ]
   },
   {
+   "source": "Use all exact matches",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:60 (module): N_(\"Use all exact matches\", \"installer\"),"
+   ]
+  },
+  {
+   "source": "Use the choices of an earlier install of your own, for example after renaming a mod. Nothing changes until you review and apply.",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:61 (module): N_(\"Use the choices of an earlier install of your own, for example after renaming a mod. Nothing changes until you review and apply.\", \"installer\"),"
+   ]
+  },
+  {
    "source": "Value",
    "where": [
     "fomod_logger_support/viewer/duplicate_dialog.py:535 (DuplicateDialog._records): fields = {'DATA.value': tr('Value'), 'DATA.weight': tr('Weight'), 'DATA.damage': tr('Damage'),"
@@ -4531,7 +5074,15 @@
   {
    "source": "Version",
    "where": [
-    "fomod_logger_support/viewer/compare_dialog.py:506 (CompareDialog._fill_plain): self._fact_row(item, tr(\"Version\"), plain[\"version\"][0] or unknown, plain[\"version\"][1] or unknown,"
+    "fomod_logger_support/viewer/compare_dialog.py:506 (CompareDialog._fill_plain): self._fact_row(item, tr(\"Version\"), plain[\"version\"][0] or unknown, plain[\"version\"][1] or unknown,",
+    "fomod_logger_support/viewer/saved_dialog.py:79 (PreviousInstallDialog.__init__): self.table = _table([tr(\"Mod\", \"the label before a picker of mods\"), tr(\"Version\"), tr(\"Archive\"),"
+   ]
+  },
+  {
+   "source": "Version",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:62 (module): N_(\"Version\", \"installer\"),"
    ]
   },
   {
@@ -4558,7 +5109,16 @@
   {
    "source": "was picked",
    "where": [
-    "fomod_logger_support/viewer/window.py:1549 (LoggerWindow._option_item): status.insert(1 if added or renamed else 0, tr(\"newly picked\") if newly else tr(\"was picked\"))"
+    "fomod_logger_support/viewer/window.py:1553 (LoggerWindow._option_item): status.insert(1 if added or renamed else 0, tr(\"newly picked\") if newly else tr(\"was picked\"))"
+   ]
+  },
+  {
+   "source": "Was under: {place}",
+   "placeholders": [
+    "{place}"
+   ],
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:211 (PreviousInstallDialog._entry): item.setToolTip(column, trf(\"Was under: {place}\", place=was))"
    ]
   },
   {
@@ -4577,7 +5137,7 @@
     "{name}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1542 (LoggerWindow._option_item): status.insert(0, \"~ \" + trf(\"was “{name}”\", name=was)"
+    "fomod_logger_support/viewer/window.py:1546 (LoggerWindow._option_item): status.insert(0, \"~ \" + trf(\"was “{name}”\", name=was)"
    ]
   },
   {
@@ -4595,7 +5155,7 @@
   {
    "source": "What changed in your list, and when: installs, mods and plugins switched or moved, profiles, programs started through MO2",
    "where": [
-    "fomod_logger_support/viewer/window.py:733 (LoggerWindow._page_switch): tr(\"What changed in your list, and when: installs, mods and plugins switched or moved, \""
+    "fomod_logger_support/viewer/window.py:735 (LoggerWindow._page_switch): tr(\"What changed in your list, and when: installs, mods and plugins switched or moved, \""
    ]
   },
   {
@@ -4608,13 +5168,13 @@
   {
    "source": "What this option installs, as the installer defines it.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1579 (LoggerWindow._option_item): if more else tr(\"What this option installs, as the installer defines it.\"))"
+    "fomod_logger_support/viewer/window.py:1583 (LoggerWindow._option_item): if more else tr(\"What this option installs, as the installer defines it.\"))"
    ]
   },
   {
    "source": "What this option installs, as the installer defines it. The list was cut short.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1578 (LoggerWindow._option_item): holder.setToolTip(0, tr(\"What this option installs, as the installer defines it. The list was cut short.\")"
+    "fomod_logger_support/viewer/window.py:1582 (LoggerWindow._option_item): holder.setToolTip(0, tr(\"What this option installs, as the installer defines it. The list was cut short.\")"
    ]
   },
   {
@@ -4633,19 +5193,26 @@
    "source": "Which option installed…?",
    "where": [
     "fomod_logger_support/viewer/origin_dialog.py:40 (FileOriginDialog.__init__): self.setWindowTitle(tr(\"Which option installed…?\"))",
-    "fomod_logger_support/viewer/window.py:844 (LoggerWindow._more_button): menu.addAction(tr(\"Which option installed…?\"), self.which_option)"
+    "fomod_logger_support/viewer/window.py:848 (LoggerWindow._more_button): menu.addAction(tr(\"Which option installed…?\"), self.which_option)"
    ]
   },
   {
    "source": "Whole installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:1983 (LoggerWindow._review_card): label = model.option_label(event, review[\"option_id\"]) if review[\"option_id\"] else tr(\"Whole installer\")"
+    "fomod_logger_support/viewer/window.py:1987 (LoggerWindow._review_card): label = model.option_label(event, review[\"option_id\"]) if review[\"option_id\"] else tr(\"Whole installer\")"
    ]
   },
   {
    "source": "whole installer",
    "where": [
-    "fomod_logger_support/viewer/window.py:2310 (LoggerWindow.edit_reminder): target = f\"{event['mod']['name']} · {model.option_label(event, option_id) if option_id else tr('whole installer')}\""
+    "fomod_logger_support/viewer/window.py:2314 (LoggerWindow.edit_reminder): target = f\"{event['mod']['name']} · {model.option_label(event, option_id) if option_id else tr('whole installer')}\""
+   ]
+  },
+  {
+   "source": "Why it is listed",
+   "context": "installer",
+   "where": [
+    "fomod_logger_support/installer_text.py:63 (module): N_(\"Why it is listed\", \"installer\"),"
    ]
   },
   {
@@ -4658,7 +5225,7 @@
    "source": "wins",
    "context": "a file wins over others",
    "where": [
-    "fomod_logger_support/viewer/window.py:1489 (LoggerWindow._origin_status): text += \" · \" + (tr(\"wins\", \"a file wins over others\") if match[\"winner\"]"
+    "fomod_logger_support/viewer/window.py:1493 (LoggerWindow._origin_status): text += \" · \" + (tr(\"wins\", \"a file wins over others\") if match[\"winner\"]"
    ]
   },
   {
@@ -4680,7 +5247,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1885 (LoggerWindow._why): return (trf(\"You already have this patch ({plugin}), but it is in the mod “{mod}”, which is disabled.\","
+    "fomod_logger_support/viewer/window.py:1889 (LoggerWindow._why): return (trf(\"You already have this patch ({plugin}), but it is in the mod “{mod}”, which is disabled.\","
    ]
   },
   {
@@ -4689,7 +5256,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1888 (LoggerWindow._why): return (trf(\"You already have this patch ({plugin}), but it is unchecked in your plugin list.\","
+    "fomod_logger_support/viewer/window.py:1892 (LoggerWindow._why): return (trf(\"You already have this patch ({plugin}), but it is unchecked in your plugin list.\","
    ]
   },
   {
@@ -4699,19 +5266,19 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1949 (LoggerWindow._changes_card): lines.append((trn(picks, \"You also changed {n} pick since the last install.\","
+    "fomod_logger_support/viewer/window.py:1953 (LoggerWindow._changes_card): lines.append((trn(picks, \"You also changed {n} pick since the last install.\","
    ]
   },
   {
    "source": "You didn't pick this in the previous install.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1550 (LoggerWindow._option_item): tip = (tr(\"You didn't pick this in the previous install.\") if newly"
+    "fomod_logger_support/viewer/window.py:1554 (LoggerWindow._option_item): tip = (tr(\"You didn't pick this in the previous install.\") if newly"
    ]
   },
   {
    "source": "You had picked it.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1507 (LoggerWindow._removed_item): item.setToolTip(0, tip + (\" \" + tr(\"You had picked it.\") if gone.get(\"selected\") else \"\"))"
+    "fomod_logger_support/viewer/window.py:1511 (LoggerWindow._removed_item): item.setToolTip(0, tip + (\" \" + tr(\"You had picked it.\") if gone.get(\"selected\") else \"\"))"
    ]
   },
   {
@@ -4720,7 +5287,7 @@
     "{plugins}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1880 (LoggerWindow._why): return (trf(\"You picked this and it's installed, but {plugins}.\", plugins=names),"
+    "fomod_logger_support/viewer/window.py:1884 (LoggerWindow._why): return (trf(\"You picked this and it's installed, but {plugins}.\", plugins=names),"
    ]
   },
   {
@@ -4731,7 +5298,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1875 (LoggerWindow._why): trf(\"You picked this and {plugin} is installed, but it needs {count} masters that aren't in your \""
+    "fomod_logger_support/viewer/window.py:1879 (LoggerWindow._why): trf(\"You picked this and {plugin} is installed, but it needs {count} masters that aren't in your \""
    ]
   },
   {
@@ -4741,7 +5308,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1873 (LoggerWindow._why): return ((trf(\"You picked this and {plugin} is installed, but it needs {master}, which isn't in your list, \""
+    "fomod_logger_support/viewer/window.py:1877 (LoggerWindow._why): return ((trf(\"You picked this and {plugin} is installed, but it needs {master}, which isn't in your list, \""
    ]
   },
   {
@@ -4752,7 +5319,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1869 (LoggerWindow._why): trf(\"You picked this and {plugin} is switched on, but it needs {count} masters that aren't \""
+    "fomod_logger_support/viewer/window.py:1873 (LoggerWindow._why): trf(\"You picked this and {plugin} is switched on, but it needs {count} masters that aren't \""
    ]
   },
   {
@@ -4762,13 +5329,13 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1867 (LoggerWindow._why): return ((trf(\"You picked this and {plugin} is switched on, but it needs {master}, which isn't in your \""
+    "fomod_logger_support/viewer/window.py:1871 (LoggerWindow._why): return ((trf(\"You picked this and {plugin} is switched on, but it needs {master}, which isn't in your \""
    ]
   },
   {
    "source": "You picked this in the previous install; you didn't this time.",
    "where": [
-    "fomod_logger_support/viewer/window.py:1551 (LoggerWindow._option_item): else tr(\"You picked this in the previous install; you didn't this time.\"))"
+    "fomod_logger_support/viewer/window.py:1555 (LoggerWindow._option_item): else tr(\"You picked this in the previous install; you didn't this time.\"))"
    ]
   },
   {
@@ -4780,7 +5347,7 @@
   {
    "source": "Your shared options are consistent: nothing picked in one installer but skipped in another.",
    "where": [
-    "fomod_logger_support/viewer/window.py:2046 (LoggerWindow._render_cross_patches): self._hint(self.cross_list, tr(\"Your shared options are consistent: nothing picked in one installer but \""
+    "fomod_logger_support/viewer/window.py:2050 (LoggerWindow._render_cross_patches): self._hint(self.cross_list, tr(\"Your shared options are consistent: nothing picked in one installer but \""
    ]
   },
   {
@@ -4846,7 +5413,7 @@
     "{failure}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1039 (LoggerWindow._write): QMessageBox.warning(self, \"Modlist Companion\", trf(\"{failure}: {error}\", failure=failure, error=error))"
+    "fomod_logger_support/viewer/window.py:1043 (LoggerWindow._write): QMessageBox.warning(self, \"Modlist Companion\", trf(\"{failure}: {error}\", failure=failure, error=error))"
    ]
   },
   {
@@ -4945,7 +5512,7 @@
     "{n:,}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1281 (LoggerWindow._render_tree): trn(count, \"{n:,} file recorded\", \"{n:,} files recorded\"))"
+    "fomod_logger_support/viewer/window.py:1285 (LoggerWindow._render_tree): trn(count, \"{n:,} file recorded\", \"{n:,} files recorded\"))"
    ]
   },
   {
@@ -4965,7 +5532,7 @@
     "{n:,}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2473 (LoggerWindow._update_scan_hint): self.scan_hint_label.setText(trn("
+    "fomod_logger_support/viewer/window.py:2477 (LoggerWindow._update_scan_hint): self.scan_hint_label.setText(trn("
    ]
   },
   {
@@ -5095,7 +5662,7 @@
     "{n:,}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1279 (LoggerWindow._render_tree): details.append(trn(count, \"{n:,}+ file recorded\", \"{n:,}+ files recorded\")"
+    "fomod_logger_support/viewer/window.py:1283 (LoggerWindow._render_tree): details.append(trn(count, \"{n:,}+ file recorded\", \"{n:,}+ files recorded\")"
    ]
   },
   {
@@ -5141,6 +5708,16 @@
    ],
    "where": [
     "fomod_logger_support/core/file_origin.py:431 (note_text): return trn(len(names), \"{names} was reinstalled. If you chose Merge, files from the earlier install may not be \""
+   ]
+  },
+  {
+   "source": "{name} (was not ticked)",
+   "context": "installer",
+   "placeholders": [
+    "{name}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:64 (module): N_(\"{name} (was not ticked)\", \"installer\"),"
    ]
   },
   {
@@ -5193,7 +5770,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:2684 (LoggerWindow._update_import_actions): self.remove_imported_action.setToolTip(trn(count, \"{n} imported\", \"{n} imported\", \"choices files\")"
+    "fomod_logger_support/viewer/window.py:2706 (LoggerWindow._update_import_actions): self.remove_imported_action.setToolTip(trn(count, \"{n} imported\", \"{n} imported\", \"choices files\")"
    ]
   },
   {
@@ -5256,7 +5833,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1254 (LoggerWindow._render_tree): status.append(trn(hits, \"{n} match\", \"{n} matches\", \"search matches\"))"
+    "fomod_logger_support/viewer/window.py:1258 (LoggerWindow._render_tree): status.append(trn(hits, \"{n} match\", \"{n} matches\", \"search matches\"))"
    ]
   },
   {
@@ -5266,7 +5843,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1223 (LoggerWindow._render_tree): status.append(\"⚠ \" + trn(misses, \"{n} missed patch\", \"{n} missed patches\"))"
+    "fomod_logger_support/viewer/window.py:1227 (LoggerWindow._render_tree): status.append(\"⚠ \" + trn(misses, \"{n} missed patch\", \"{n} missed patches\"))"
    ]
   },
   {
@@ -5326,7 +5903,7 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1769 (LoggerWindow._render_missed): self._hint(self.missed_list, trn("
+    "fomod_logger_support/viewer/window.py:1773 (LoggerWindow._render_missed): self._hint(self.missed_list, trn("
    ]
   },
   {
@@ -5416,14 +5993,24 @@
    ]
   },
   {
+   "source": "{n} picked",
+   "context": "installer",
+   "placeholders": [
+    "{n}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:65 (module): N_(\"{n} picked\", \"installer\"),"
+   ]
+  },
+  {
    "source": "{n} plugin can't load",
    "plural": "{n} plugins can't load",
    "placeholders": [
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1226 (LoggerWindow._render_tree): status.append(\"● \" + trn(broken, \"{n} plugin can't load\", \"{n} plugins can't load\"))",
-    "fomod_logger_support/viewer/window.py:1755 (LoggerWindow._render_missed): self.masters_chip.setText(trn(len(broken), \"{n} plugin can't load\", \"{n} plugins can't load\"))"
+    "fomod_logger_support/viewer/window.py:1230 (LoggerWindow._render_tree): status.append(\"● \" + trn(broken, \"{n} plugin can't load\", \"{n} plugins can't load\"))",
+    "fomod_logger_support/viewer/window.py:1759 (LoggerWindow._render_missed): self.masters_chip.setText(trn(len(broken), \"{n} plugin can't load\", \"{n} plugins can't load\"))"
    ]
   },
   {
@@ -5433,8 +6020,8 @@
     "{n}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1229 (LoggerWindow._render_tree): status.append(\"● \" + trn(switched_off, \"{n} plugin switched off\", \"{n} plugins switched off\"))",
-    "fomod_logger_support/viewer/window.py:1762 (LoggerWindow._render_missed): self.off_chip.setText(trn(len(switched_off), \"{n} plugin switched off\", \"{n} plugins switched off\"))"
+    "fomod_logger_support/viewer/window.py:1233 (LoggerWindow._render_tree): status.append(\"● \" + trn(switched_off, \"{n} plugin switched off\", \"{n} plugins switched off\"))",
+    "fomod_logger_support/viewer/window.py:1766 (LoggerWindow._render_missed): self.off_chip.setText(trn(len(switched_off), \"{n} plugin switched off\", \"{n} plugins switched off\"))"
    ]
   },
   {
@@ -5593,7 +6180,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1850 (LoggerWindow._why.switched_off): return trf(\"{plugin} is in the mod “{mod}”, which is disabled\","
+    "fomod_logger_support/viewer/window.py:1854 (LoggerWindow._why.switched_off): return trf(\"{plugin} is in the mod “{mod}”, which is disabled\","
    ]
   },
   {
@@ -5604,7 +6191,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1863 (LoggerWindow._why): trf(\"{plugin} is switched on, but it needs {count} masters that aren't in your list: \""
+    "fomod_logger_support/viewer/window.py:1867 (LoggerWindow._why): trf(\"{plugin} is switched on, but it needs {count} masters that aren't in your list: \""
    ]
   },
   {
@@ -5614,7 +6201,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1861 (LoggerWindow._why): return ((trf(\"{plugin} is switched on, but it needs {master}, which isn't in your list, so the game \""
+    "fomod_logger_support/viewer/window.py:1865 (LoggerWindow._why): return ((trf(\"{plugin} is switched on, but it needs {master}, which isn't in your list, so the game \""
    ]
   },
   {
@@ -5623,7 +6210,7 @@
     "{plugin}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1852 (LoggerWindow._why.switched_off): return trf(\"{plugin} is unchecked in your plugin list\", plugin=entry[\"plugin\"])"
+    "fomod_logger_support/viewer/window.py:1856 (LoggerWindow._why.switched_off): return trf(\"{plugin} is unchecked in your plugin list\", plugin=entry[\"plugin\"])"
    ]
   },
   {
@@ -5708,7 +6295,7 @@
     "{problem}"
    ],
    "where": [
-    "fomod_logger_plus_plugin.py:348 (FomodLoggerPlusPlugin._refresh_conflicts): self._plus_missing_error = \"\" if plus_there else trf("
+    "fomod_logger_plus_plugin.py:351 (FomodLoggerPlusPlugin._refresh_conflicts): self._plus_missing_error = \"\" if plus_there else trf("
    ]
   },
   {
@@ -5749,6 +6336,27 @@
    ],
    "where": [
     "fomod_logger_support/core/history.py:330 (run_text): return trf(\"{program} started {time}, end not seen (MO2 may have closed first)\", program=name,"
+   ]
+  },
+  {
+   "source": "{shared} of {total} option names match",
+   "placeholders": [
+    "{shared}",
+    "{total}"
+   ],
+   "where": [
+    "fomod_logger_support/viewer/saved_dialog.py:32 (_reason_text): parts.append(trf(\"{shared} of {total} option names match\", shared=fmt_number(row[\"shared\"]),"
+   ]
+  },
+  {
+   "source": "{shared} of {total} options in common",
+   "context": "installer",
+   "placeholders": [
+    "{shared}",
+    "{total}"
+   ],
+   "where": [
+    "fomod_logger_support/installer_text.py:66 (module): N_(\"{shared} of {total} options in common\", \"installer\"),"
    ]
   },
   {
@@ -5835,7 +6443,7 @@
     "{n:,}"
    ],
    "where": [
-    "fomod_logger_support/viewer/window.py:1641 (LoggerWindow._fill_plain_files): rest = QTreeWidgetItem(holder, [trn(len(ordered) - _PLAIN_ROWS, \"…and {n:,} more files. Search for one to find it.\","
+    "fomod_logger_support/viewer/window.py:1645 (LoggerWindow._fill_plain_files): rest = QTreeWidgetItem(holder, [trn(len(ordered) - _PLAIN_ROWS, \"…and {n:,} more files. Search for one to find it.\","
    ]
   },
   {

@@ -407,6 +407,8 @@ def validate_event(event: Any) -> dict[str, Any]:
                 _flag(option["enabled"], f"{path}.enabled")
                 if selected and not visible:
                     raise _fail(path, "cannot be selected in an invisible step")
+                if "description" in option:
+                    _text(option["description"], f"{path}.description")
                 _evidence(option, path)
                 _files(option, path)
     _plain(root)

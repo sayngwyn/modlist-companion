@@ -221,6 +221,16 @@
       </widget>
      </item>
      <item>
+      <widget class="QPushButton" name="findPreviousBtn">
+       <property name="visible">
+        <bool>false</bool>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
       <spacer name="horizontalSpacer">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>
